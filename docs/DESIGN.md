@@ -7,9 +7,12 @@ software inventory, and keeps a human analyst in control of every conclusion.
 
 1. **Backbone, no AI (done).** Feed collectors with caching, a sample inventory, name and version matching, a transparent
    risk score, a command line and tests.
-2. **Agents (LangGraph + Claude).** An analyst agent explains each finding, a writer agent drafts a client-ready
+2. **Agents (LangGraph + Claude) (done).** An analyst agent explains each finding, a writer agent drafts a client-ready
    intelligence brief, and a verifier checks every claim against the collected data and flags where analyst judgment is
-   needed. Feed text is treated as untrusted data, never as instructions.
+   needed. Feed text is treated as untrusted data, never as instructions. The model never decides a score, band or
+   version status; code checks every CVE, asset, score and band in the brief, and sends problems back to the writer at
+   most twice before handing the brief to a human. All model calls sit behind one class with a fake twin, so the
+   tests and `--dry-run` need no network and no key.
 3. **Human review and audit trail.** The workflow pauses so an analyst can approve, edit or reject each finding. Every
    decision goes to an append-only log, and the final report is built only from approved findings.
 4. **Evaluation and polish.** Tests for the agents, including prompt-injection cases, plus a small web review page.

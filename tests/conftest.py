@@ -25,6 +25,19 @@ def no_network(monkeypatch):
     monkeypatch.setattr(http.requests, "get", blocked)
 
 
+@pytest.fixture(autouse=True)
+def no_real_model(monkeypatch, tmp_path):
+    """No test may build a real Anthropic client or find a real API key."""
+    import anthropic
+
+    def blocked(*args, **kwargs):
+        raise AssertionError("tests must not create a real Anthropic client")
+    monkeypatch.setattr(anthropic, "Anthropic", blocked)
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    monkeypatch.delenv("VULNTRIAGE_MODEL", raising=False)
+    monkeypatch.setenv("VULNTRIAGE_KEY_FILE", str(tmp_path / "no-such-file"))
+
+
 def make_finding(**changes) -> Finding:
     """A complete finding with simple numbers; override any field with keyword arguments."""
     asset = Asset(asset_id="A-1", asset_name="Test", vendor="Fortinet", product="FortiOS",
