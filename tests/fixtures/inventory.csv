@@ -1,0 +1,6 @@
+asset_id,asset_name,vendor,product,version,criticality,internet_facing,environment,owner_team
+T-1,Test edge firewall,Fortinet,FortiOS,7.2.6,5,yes,prod,Network
+T-2,Test branch firewall,Fortinet,FortiOS,7.2.8,3,no,prod,Network
+T-3,Test mail server,Microsoft,Microsoft Exchange Server,15.2.1258.12,3,no,prod,IT
+T-4,Test webmail,Roundcube,Roundcube Webmail,1.6.6,2,yes,test,IT
+T-5,Test database,PostgreSQL Global Development Group,PostgreSQL,16.2,4,no,prod,Data

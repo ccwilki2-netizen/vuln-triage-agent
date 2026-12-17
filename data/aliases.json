@@ -1,0 +1,36 @@
+{
+  "_about": "Different names for the same vendor or product. Keys and values are written in normalized form (lower case, punctuation replaced by spaces). Used for the inventory, KEV and NVD CPE names alike.",
+  "vendors": {
+    "broadcom": "vmware",
+    "pulse secure": "ivanti",
+    "pulsesecure": "ivanti",
+    "progress software": "progress"
+  },
+  "products": {
+    "microsoft exchange server": "exchange server",
+    "exchange": "exchange server",
+    "roundcube webmail": "webmail",
+    "vmware vcenter server": "vcenter server",
+    "vmware vcenter": "vcenter server",
+    "vcenter server and cloud foundation": "vcenter server",
+    "ivanti connect secure": "connect secure",
+    "connect secure and policy secure": "connect secure",
+    "connect secure policy secure and neurons": "connect secure",
+    "connect secure policy secure and zta gateways": "connect secure",
+    "netscaler adc": "netscaler",
+    "netscaler gateway": "netscaler",
+    "netscaler adc and gateway": "netscaler",
+    "netscaler adc and netscaler gateway": "netscaler",
+    "netscaler application delivery controller": "netscaler",
+    "confluence server": "confluence",
+    "confluence data center": "confluence",
+    "confluence data center and server": "confluence",
+    "confluence server and data center": "confluence",
+    "confluence server data center": "confluence",
+    "confluence server and data server": "confluence",
+    "goanywhere managed file transfer": "goanywhere mft",
+    "veeam backup replication": "backup replication",
+    "apache tomcat": "tomcat",
+    "mozilla firefox": "firefox"
+  }
+}

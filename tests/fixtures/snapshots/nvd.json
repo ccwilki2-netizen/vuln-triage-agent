@@ -1,0 +1,20 @@
+{
+ "CVE-2099-0001": {"vulnerabilities": [{"cve": {"id": "CVE-2099-0001",
+   "metrics": {
+    "cvssMetricV31": [
+     {"source": "psirt@example.com", "type": "Secondary", "cvssData": {"version": "3.1", "baseScore": 9.0, "baseSeverity": "CRITICAL"}},
+     {"source": "nvd@nist.gov", "type": "Primary", "cvssData": {"version": "3.1", "baseScore": 9.8, "baseSeverity": "CRITICAL"}}],
+    "cvssMetricV2": [{"source": "nvd@nist.gov", "type": "Primary", "cvssData": {"version": "2.0", "baseScore": 5.0}, "baseSeverity": "MEDIUM"}]},
+   "configurations": [{"nodes": [{"operator": "OR", "negate": false, "cpeMatch": [
+    {"vulnerable": true, "criteria": "cpe:2.3:a:fortinet:fortiproxy:*:*:*:*:*:*:*:*", "versionStartIncluding": "7.2.0", "versionEndExcluding": "7.2.9"},
+    {"vulnerable": true, "criteria": "cpe:2.3:o:fortinet:fortios:*:*:*:*:*:*:*:*", "versionStartIncluding": "7.2.0", "versionEndExcluding": "7.2.7"},
+    {"vulnerable": false, "criteria": "cpe:2.3:h:fortinet:fortigate:-:*:*:*:*:*:*:*"}]}]}]}}]},
+ "CVE-2099-0002": {"vulnerabilities": [{"cve": {"id": "CVE-2099-0002",
+   "metrics": {"cvssMetricV2": [{"source": "nvd@nist.gov", "type": "Primary", "cvssData": {"version": "2.0", "baseScore": 7.6}, "baseSeverity": "HIGH"}]},
+   "configurations": [{"nodes": [{"operator": "OR", "negate": false, "cpeMatch": [
+    {"vulnerable": true, "criteria": "cpe:2.3:a:microsoft:exchange_server:2019:cumulative_update_13:*:*:*:*:*:*"}]}]}]}}]},
+ "CVE-2099-0003": {"vulnerabilities": [{"cve": {"id": "CVE-2099-0003",
+   "metrics": {"cvssMetricV31": [{"source": "nvd@nist.gov", "type": "Primary", "cvssData": {"version": "3.1", "baseScore": 6.1, "baseSeverity": "MEDIUM"}}]},
+   "configurations": [{"nodes": [{"operator": "OR", "negate": false, "cpeMatch": [
+    {"vulnerable": true, "criteria": "cpe:2.3:a:roundcube:webmail:*:*:*:*:*:*:*:*", "versionEndExcluding": "1.5.0"}]}]}]}}]}
+}
