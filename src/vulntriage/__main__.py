@@ -1,7 +1,10 @@
-"""Command line: python -m vulntriage run|brief --inventory data/sample_inventory.csv --out out/
+"""Command line: python -m vulntriage run|brief|review|finalize|audit ...
 
 `run` is stage 1 (findings only). `brief` is stage 2: the agent workflow that
-drafts and checks an intelligence brief (`--dry-run` uses no model and no key).
+drafts and checks an intelligence brief (`--dry-run` uses no model and no key),
+then pauses for the analyst. Stage 3: `review` records the analyst's decisions,
+`finalize` resumes the paused workflow to write the final brief, and `audit`
+verifies the tamper-evident audit log.
 
 Exit codes: 0 = success, 1 = the run failed (bad inventory, feed down, missing
 snapshot), 2 = wrong command-line arguments.
@@ -41,6 +44,18 @@ def build_parser() -> argparse.ArgumentParser:
                            help="stop before a model call that could take the estimated cost past this (dollars)")
     brief_cmd.add_argument("--snapshots", default=str(DEFAULT_SNAPSHOTS), help="snapshot folder")
     brief_cmd.add_argument("--cache", default="cache", help="cache folder for live feed runs")
+
+    review_cmd = commands.add_parser("review", help="the analyst decides on each finding and open issue")
+    review_cmd.add_argument("--out", default="out", help="folder with review.json")
+    review_cmd.add_argument("--analyst", required=True, help="the analyst's name (recorded with every decision)")
+    review_cmd.add_argument("--decisions", default=None,
+                            help="apply a JSON file of decisions instead of asking in the terminal")
+
+    finalize_cmd = commands.add_parser("finalize", help="resume the paused run and write final_brief.md")
+    finalize_cmd.add_argument("--out", default="out", help="folder with review.json and checkpoint.sqlite")
+
+    audit_cmd = commands.add_parser("audit", help="verify the audit log hash chain and the final brief")
+    audit_cmd.add_argument("--out", default="out", help="folder with audit_log.jsonl")
     return parser
 
 
@@ -78,15 +93,79 @@ def run_brief_command(args) -> int:
         f"Model calls:        {totals['model_calls']}, tokens in {totals['input_tokens']}, "
         f"out {totals['output_tokens']}",
         f"Estimated cost:     ${totals['cost_usd']:.4f}",
-        f"Wrote {args.out}/brief.md, analysis.json and run_log.jsonl",
+        f"Review status:      {state['review_status']}",
+        f"Wrote {args.out}/brief.md, analysis.json, run_log.jsonl, review.json and audit_log.jsonl",
+        f"Next: python -m vulntriage review --out {args.out} --analyst \"<your name>\"",
     ]))
     return 0
+
+
+def run_review_command(args) -> int:
+    """The `review` command: a decisions file, or the walk-through in the terminal."""
+    import json
+
+    from vulntriage.review import (
+        ReviewError, apply_decisions_file, interactive_review, load_review, missing_items,
+    )
+
+    try:
+        review = load_review(args.out)
+        if review.get("status") == "finalized":
+            raise ReviewError("this review is already finalized")
+        if args.decisions:
+            with open(args.decisions, encoding="utf-8") as handle:
+                count = apply_decisions_file(args.out, review, json.load(handle), args.analyst)
+            print(f"Applied {count} decisions from {args.decisions}")
+        else:
+            interactive_review(args.out, review, args.analyst)
+    except (ReviewError, FileNotFoundError, json.JSONDecodeError) as error:
+        print(f"Error: {error}", file=sys.stderr)
+        return 1
+    missing = missing_items(review)
+    if missing:
+        print(f"Still open ({len(missing)}):\n- " + "\n- ".join(missing))
+    else:
+        print(f"Review complete. Next: python -m vulntriage finalize --out {args.out}")
+    return 0
+
+
+def run_finalize_command(args) -> int:
+    """The `finalize` command: refuse with reasons, or resume the graph and write the final brief."""
+    from vulntriage.agents.graph import finalize_review
+    from vulntriage.review import ReviewError
+
+    try:
+        state = finalize_review(args.out)
+    except ReviewError as error:
+        print(f"Error: {error}", file=sys.stderr)
+        return 1
+    review = state["review"]
+    approved = sum(f["decision"] == "approved" for f in review["findings"])
+    print(f"Final brief approved by {review['analyst']} on {state['approved_at']}: "
+          f"{approved} approved, {len(review['findings']) - approved} rejected.")
+    print(f"Wrote {args.out}/final_brief.md and added the finalized event to audit_log.jsonl")
+    return 0
+
+
+def run_audit_command(args) -> int:
+    """The `audit` command: OK (exit 0) or the first broken line (exit 1)."""
+    from vulntriage.audit import verify_log
+
+    ok, message = verify_log(args.out)
+    print(message if ok else f"BROKEN: {message}")
+    return 0 if ok else 1
 
 
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     if args.command == "brief":
         return run_brief_command(args)
+    if args.command == "review":
+        return run_review_command(args)
+    if args.command == "finalize":
+        return run_finalize_command(args)
+    if args.command == "audit":
+        return run_audit_command(args)
     try:
         result = run(
             inventory_path=args.inventory,

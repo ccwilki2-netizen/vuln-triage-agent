@@ -51,8 +51,8 @@ def test_key_never_appears_in_outputs(tmp_path, monkeypatch, capsys):
 
     assert code == 0 and received["api_key"] == FAKE  # the SDK client got it...
     assert FAKE not in printed.out and FAKE not in printed.err  # ...and nothing else did
-    for path in out.iterdir():
-        assert FAKE not in path.read_text(), path.name
+    for path in out.iterdir():  # bytes: also covers the binary checkpoint.sqlite
+        assert FAKE.encode() not in path.read_bytes(), path.name
     log = [json.loads(line) for line in (out / "run_log.jsonl").read_text().splitlines()]
     assert sum(line["event"] == "model_call" for line in log) == 3
 

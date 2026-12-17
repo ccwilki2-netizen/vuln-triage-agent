@@ -13,8 +13,12 @@ software inventory, and keeps a human analyst in control of every conclusion.
    version status; code checks every CVE, asset, score and band in the brief, and sends problems back to the writer at
    most twice before handing the brief to a human. All model calls sit behind one class with a fake twin, so the
    tests and `--dry-run` need no network and no key.
-3. **Human review and audit trail.** The workflow pauses so an analyst can approve, edit or reject each finding. Every
-   decision goes to an append-only log, and the final report is built only from approved findings.
+3. **Human review and audit trail (done).** The workflow pauses (LangGraph `interrupt()`, with a SQLite checkpointer
+   that keeps the paused run between command-line runs) so a named analyst can approve, edit the action of, or reject
+   each finding (a rejection needs a reason) and resolve each open verifier issue. The analyst never changes a score,
+   band or version status. `finalize` resumes the run with `Command(resume=...)` and code builds the final brief from
+   approved findings only. Every step (run, selection, model calls, verifier result, each decision, the final brief's
+   SHA-256) goes to an append-only JSON-lines audit log with a SHA-256 hash chain, which `audit` verifies.
 4. **Evaluation and polish.** Tests for the agents, including prompt-injection cases, plus a small web review page.
 
 ## Principles

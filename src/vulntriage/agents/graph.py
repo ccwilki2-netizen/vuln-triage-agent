@@ -1,30 +1,47 @@
-"""The stage-2 workflow as a LangGraph graph.
+"""The agent workflow as a LangGraph graph (stage 2 drafting, stage 3 human review).
 
     collect -> select -> analyst -> writer -> verify --(no issues)--------------> finish
                                       ^          |
                                       |          +--(issues, revisions < 2)--> writer
                                       |          +--(issues, revisions = 2)--> finish (needs_human)
 
+    finish -> human_review (PAUSES: interrupt) ...analyst decides... -> finalize -> END
+
 collect runs stage 1; select picks the top N; analyst (Claude) explains each
 finding; writer (Claude) drafts the brief; verify checks it in code and then asks
 the model for unsupported claims; finish writes out/brief.md, out/analysis.json
 and appends to out/run_log.jsonl.
+
+human_review calls LangGraph's interrupt(): the run stops there and its state is
+saved by the SQLite checkpointer in out/checkpoint.sqlite (thread id = run id).
+A later command (`finalize`) builds the graph again, opens the same file and
+resumes the thread with Command(resume=<the analyst's decisions>). finalize then
+writes out/final_brief.md from the approved findings only (code, no model).
 
 If the cost guard trips, the run jumps to finish with status needs_human.
 """
 
 import json
 import operator
+import sqlite3
 import time
+import uuid
 from collections import Counter
 from datetime import date, datetime, timezone
 from pathlib import Path
+from contextlib import contextmanager
 from typing import Annotated, TypedDict
 
+from langgraph.checkpoint.serde.jsonplus import JsonPlusSerializer
+from langgraph.checkpoint.sqlite import SqliteSaver
 from langgraph.graph import END, START, StateGraph
+from langgraph.types import Command, interrupt
+
+from vulntriage import audit
 
 from vulntriage.agents.basic_brief import METHOD_HEADING, finish_draft, render_basic_brief
-from vulntriage.agents.config import DECLINED_TEXT, MAX_REVISIONS
+from vulntriage.agents.config import DECLINED_TEXT, DEFAULT_TOP, MAX_REVISIONS
+from vulntriage.agents.final_brief import render_final_brief
 from vulntriage.agents.model import CostLimitError
 from vulntriage.agents.prompts import finding_data
 from vulntriage.agents.schemas import FindingAnalysis, Issue
@@ -32,8 +49,15 @@ from vulntriage.agents.verify import check_brief
 from vulntriage.inventory import load_inventory
 from vulntriage.models import Finding
 from vulntriage.pipeline import DEFAULT_SNAPSHOTS, run as run_stage1
+from vulntriage.review import (
+    WAITING, ReviewError, build_request, check_against_log, load_review, merge_answer,
+    missing_items, resume_value, write_review,
+)
 
 ACTIVE_BANDS = ("P1", "P2", "P3")
+CHECKPOINT_NAME = "checkpoint.sqlite"
+# The only classes the checkpointer may rebuild when it reads a saved state back.
+STATE_CLASSES = [Finding, FindingAnalysis, Issue]
 
 
 class BriefState(TypedDict, total=False):
@@ -53,6 +77,9 @@ class BriefState(TypedDict, total=False):
     halt_reason: str  # set when the run must stop early (cost guard)
     rounds: Annotated[list[dict], operator.add]  # every verify round's issues, kept for the record
     run_log: Annotated[list[dict], operator.add]  # node timings (appended by every node)
+    run_id: str  # also the checkpointer's thread id
+    review: dict  # stage 3: the code-built review items merged with the analyst's decisions
+    approved_at: str  # stage 3: when finalize ran (UTC)
 
 
 def select_findings(findings: list[Finding], top: int) -> tuple[list[Finding], dict]:
@@ -103,10 +130,36 @@ def _timed(name: str, node):
     return wrapper
 
 
+def open_issues(state: BriefState) -> list[Issue]:
+    """Everything still open when drafting ended: verifier issues, analyst problems, an early stop."""
+    issues = state.get("issues", []) + state.get("analysis_issues", [])
+    if state.get("halt_reason"):
+        issues = issues + [Issue(kind="run_stopped", text=state["halt_reason"], where="run")]
+    return issues
+
+
+@contextmanager
+def open_checkpointer(out_dir: str | Path):
+    """The SQLite checkpointer in out/checkpoint.sqlite. It keeps a paused run between
+    command-line runs. Only STATE_CLASSES may be rebuilt from it (strict allow-list)."""
+    out_dir = Path(out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    conn = sqlite3.connect(str(out_dir / CHECKPOINT_NAME), check_same_thread=False)
+    try:
+        yield SqliteSaver(conn, serde=JsonPlusSerializer(allowed_msgpack_modules=STATE_CLASSES))
+    finally:
+        conn.close()
+
+
 def build_graph(model, inventory_path: str | Path, out_dir: str | Path, offline: bool = False,
-                top: int = 10, snapshot_dir: str | Path = DEFAULT_SNAPSHOTS,
-                cache_dir: str | Path = "cache", today: date | None = None):
-    """Build and compile the graph. `model` is a ClaudeModel or a FakeModel."""
+                top: int = DEFAULT_TOP, snapshot_dir: str | Path = DEFAULT_SNAPSHOTS,
+                cache_dir: str | Path = "cache", today: date | None = None, checkpointer=None):
+    """Build and compile the graph. `model` is a ClaudeModel or a FakeModel.
+
+    The human_review pause needs a checkpointer (see open_checkpointer). When the
+    graph is rebuilt only to resume a paused run, model and inventory_path can be
+    None: the nodes that use them already ran and are not run again.
+    """
     out_dir = Path(out_dir)
     brief_date = (today or date.today()).isoformat()
 
@@ -238,6 +291,22 @@ def build_graph(model, inventory_path: str | Path, out_dir: str | Path, offline:
         (out_dir / "analysis.json").write_text(json.dumps(analysis, indent=2), encoding="utf-8")
         return {"status": status, "draft": draft}
 
+    def human_review(state: BriefState) -> dict:
+        """Pause for the analyst. interrupt() stops the run here and hands `request` to
+        the caller; when the run is resumed with Command(resume=answer), interrupt()
+        returns `answer` and this node runs again from the top (it has no side effects)."""
+        request = build_request(state["selected"], state["analyses"], open_issues(state))
+        answer = interrupt(request)
+        return {"review": merge_answer(request, answer)}
+
+    def finalize(state: BriefState) -> dict:
+        """Write out/final_brief.md by code from the approved findings only."""
+        approved_at = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+        text = render_final_brief(state["review"], state["scope"], state["numbers"],
+                                  state["run_id"], approved_at)
+        (out_dir / audit.FINAL_BRIEF_NAME).write_text(text, encoding="utf-8")
+        return {"approved_at": approved_at}
+
     def after_model_node(state: BriefState) -> str:
         return "finish" if state.get("halt_reason") else "continue"
 
@@ -258,8 +327,12 @@ def build_graph(model, inventory_path: str | Path, out_dir: str | Path, offline:
     graph.add_conditional_edges("analyst", after_model_node, {"continue": "writer", "finish": "finish"})
     graph.add_conditional_edges("writer", after_model_node, {"continue": "verify", "finish": "finish"})
     graph.add_conditional_edges("verify", after_verify, {"writer": "writer", "finish": "finish"})
-    graph.add_edge("finish", END)
-    return graph.compile()
+    graph.add_node("human_review", human_review)
+    graph.add_node("finalize", finalize)
+    graph.add_edge("finish", "human_review")
+    graph.add_edge("human_review", "finalize")
+    graph.add_edge("finalize", END)
+    return graph.compile(checkpointer=checkpointer)
 
 
 def append_run_log(out_dir: Path, lines: list[dict]) -> None:
@@ -271,21 +344,25 @@ def append_run_log(out_dir: Path, lines: list[dict]) -> None:
 
 
 def run_brief(model, inventory_path, out_dir, **options) -> dict:
-    """Run the whole graph and write the run log. Returns the final state plus totals.
+    """Run the graph until it pauses for the analyst. Returns the state plus totals.
 
-    The run log gets one line per node (with its duration), one per model call
-    (tokens, estimated cost, stop_reason, request id) and one summary line. If a
+    Writes out/review.json (from the interrupt value), the run log (one line per node,
+    one per model call, one summary line) and the audit log events of the run. If a
     model call fails, the calls made so far are still logged before the error is raised.
     """
     out_dir = Path(out_dir)
-    run_id = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-    graph = build_graph(model, inventory_path, out_dir, **options)
-    try:
-        state = graph.invoke({"run_log": [], "rounds": []})
-    except Exception as error:
-        append_run_log(out_dir, [dict(c.as_log(), run_id=run_id) for c in model.calls]
-                       + [{"event": "run_failed", "run_id": run_id, "error": type(error).__name__}])
-        raise
+    run_id = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ") + "-" + uuid.uuid4().hex[:6]
+    config = {"configurable": {"thread_id": run_id}}
+    with open_checkpointer(out_dir) as saver:
+        graph = build_graph(model, inventory_path, out_dir, checkpointer=saver, **options)
+        try:
+            state = graph.invoke({"run_id": run_id, "run_log": [], "rounds": []}, config)
+        except Exception as error:
+            append_run_log(out_dir, [dict(c.as_log(), run_id=run_id) for c in model.calls]
+                           + [{"event": "run_failed", "run_id": run_id, "error": type(error).__name__}])
+            audit.append_event(out_dir, "run_failed", "system",
+                               {"run_id": run_id, "error": type(error).__name__})
+            raise
     totals = {
         "input_tokens": sum(c.input_tokens for c in model.calls),
         "output_tokens": sum(c.output_tokens for c in model.calls),
@@ -298,5 +375,73 @@ def run_brief(model, inventory_path, out_dir, **options) -> dict:
                "revisions": state["revisions"], **totals}
     append_run_log(out_dir, [dict(line, run_id=run_id) for line in state["run_log"]]
                    + [dict(c.as_log(), run_id=run_id) for c in model.calls] + [summary])
+
+    # The graph is now paused in human_review; the interrupt value is the review request.
+    request = state.pop("__interrupt__")[0].value
+    write_review(out_dir, {"run_id": run_id, "status": WAITING, "analyst": "", **request})
+    audit_run(out_dir, run_id, model, state, inventory_path, options.get("top", DEFAULT_TOP))
     state["totals"] = totals
+    state["review_status"] = WAITING
+    return state
+
+
+def audit_run(out_dir: Path, run_id: str, model, state: dict, inventory_path, top: int) -> None:
+    """Add the events of one `brief` run to the audit log, in the order they happened.
+
+    They are written when the graph pauses; each model_call keeps its own time in details.
+    No prompt and no key is ever written: CallRecord holds neither.
+    """
+    scope = state["scope"]
+    audit.append_event(out_dir, "run_started", "system", {
+        "run_id": run_id, "inventory_file": scope["inventory"],
+        "inventory_sha256": audit.sha256_file(inventory_path),
+        "kev_catalog_version": scope["kev_catalog_version"], "feed_mode": scope["mode"],
+        "model": model.model, "top": top})
+    audit.append_event(out_dir, "findings_selected", "system", {
+        "run_id": run_id,
+        "findings": [{"cve_id": f.kev.cve_id, "asset_id": f.asset.asset_id, "score": f.score,
+                      "band": f.band, "version_status": f.version_status} for f in state["selected"]]})
+    for call in model.calls:
+        details = {k: v for k, v in call.as_log().items() if k != "event"}
+        audit.append_event(out_dir, "model_call", f"model:{call.model}", dict(details, run_id=run_id))
+    audit.append_event(out_dir, "verifier_result", "system", {
+        "run_id": run_id, "status": state["status"], "revisions": state["revisions"],
+        "issues_found": sum(len(r["issues"]) for r in state["rounds"]),
+        "open_issues": [i.model_dump() for i in open_issues(state)]})
+    audit.append_event(out_dir, "review_requested", "system", {
+        "run_id": run_id, "findings": len(state["selected"]), "open_issues": len(open_issues(state)),
+        "draft_sha256": audit.sha256_file(out_dir / "brief.md")})
+
+
+def finalize_review(out_dir) -> dict:
+    """Resume the paused run with the analyst's decisions; finalize writes final_brief.md.
+
+    Refuses (ReviewError, listing every reason) when a decision, a resolution or the
+    analyst name is missing, when review.json does not match the decisions in the
+    audit log, or when the run is not waiting for review. Returns the final state.
+    """
+    out_dir = Path(out_dir)
+    review = load_review(out_dir)
+    problems = missing_items(review)
+    if problems:
+        raise ReviewError("cannot finalize yet:\n- " + "\n- ".join(problems))
+    problems = check_against_log(out_dir, review)
+    if problems:
+        raise ReviewError("cannot finalize:\n- " + "\n- ".join(problems))
+
+    config = {"configurable": {"thread_id": review["run_id"]}}
+    with open_checkpointer(out_dir) as saver:
+        graph = build_graph(None, None, out_dir, checkpointer=saver)  # a NEW graph object
+        if graph.get_state(config).next != ("human_review",):
+            raise ReviewError(f"run {review['run_id']} is not waiting for review "
+                              "(already finalized, or not in this out folder)")
+        state = graph.invoke(Command(resume=resume_value(review)), config)
+
+    review["status"] = "finalized"
+    write_review(out_dir, review)
+    decisions = [f["decision"] for f in review["findings"]]
+    audit.append_event(out_dir, "finalized", f"analyst:{review['analyst']}", {
+        "run_id": review["run_id"], "approved_at": state["approved_at"],
+        "approved": decisions.count("approved"), "rejected": decisions.count("rejected"),
+        "final_brief_sha256": audit.sha256_file(out_dir / audit.FINAL_BRIEF_NAME)})
     return state

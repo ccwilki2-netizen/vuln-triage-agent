@@ -7,7 +7,9 @@ line by line. The sample company, "Lakeshore Credit Union", is fictional.
 
 Stage 1 (plain Python) produces the ranked findings. Stage 2 adds a small LangGraph
 workflow where Claude explains the top findings and drafts a client brief, and code
-checks every CVE, asset, score and band in it. A human approval step comes in stage 3.
+checks every CVE, asset, score and band in it. Stage 3 makes a named human analyst
+decide on every finding before anything is final, and records every step in a
+tamper-evident audit log.
 
 ## How to run
 
@@ -109,6 +111,12 @@ collect -> select -> analyst -> writer -> verify --(no issues)----------------->
                                   ^          |
                                   +----------+ (issues, fewer than 2 revisions)
                                              +--(issues after 2 revisions)----> finish (needs_human)
+
+finish -> human_review  [PAUSE: interrupt(), state saved in out/checkpoint.sqlite]
+              |
+              |  `review` records the analyst's decisions; `finalize` resumes the run
+              v
+          finalize (writes out/final_brief.md from approved findings, by code) -> END
 ```
 
 | Node | What it does | Model? |
@@ -119,6 +127,8 @@ collect -> select -> analyst -> writer -> verify --(no issues)----------------->
 | writer | drafts the brief in Markdown from the analyses and the computed numbers | yes |
 | verify | code checks first, then one model check for unsupported claims | code + model |
 | finish | writes `out/brief.md`, `out/analysis.json`, appends to `out/run_log.jsonl` | no |
+| human_review | stage 3: pauses for the analyst (see below) | no |
+| finalize | stage 3: writes `out/final_brief.md` from the approved findings only | no |
 
 The code checks in `verify` are: every CVE id in the brief is a selected finding;
 every asset id exists in the inventory; every score and band shown equals the computed
@@ -198,7 +208,7 @@ in `docs/sample_brief.md`.
 - One finding per asset and CVE; no deduplication across assets.
 - The offline snapshot holds only the CVEs this sample inventory needs, plus 50 other
   KEV entries; it is not the full catalog.
-- No human review step and no audit log yet (stage 3).
+- Human review and the audit log are covered in stage 3 below.
 
 ## Stage 2 limits
 
@@ -210,3 +220,142 @@ in `docs/sample_brief.md`.
   worst case for that call.
 - Any warning the analyst raises about the feed data makes the status `needs_human`, on
   purpose: a person should read it.
+
+## Stage 3: human review and the audit log
+
+Nothing is final until a named analyst has decided on every finding. The `brief`
+command now stops halfway: the graph pauses in the `human_review` node and waits.
+
+### The review flow: three commands
+
+```bash
+# 1. draft the brief; the run stops with "Review status: waiting for analyst review"
+.venv/bin/python -m vulntriage brief --inventory data/sample_inventory.csv --out out/ --offline --dry-run
+
+# 2. the analyst goes through the findings in the terminal, one at a time
+.venv/bin/python -m vulntriage review --out out/ --analyst "Your Name"
+#    or applies a JSON file of decisions without prompting (tests, automation):
+.venv/bin/python -m vulntriage review --out out/ --analyst "Your Name" --decisions decisions.json
+
+# 3. resume the paused run and write the final brief
+.venv/bin/python -m vulntriage finalize --out out/
+
+# any time: check the audit log
+.venv/bin/python -m vulntriage audit --out out/
+```
+
+1. `brief` writes the draft `out/brief.md` (it still says "not final until approved") and
+   `out/review.json`: one item per covered finding (CVE, asset, band, score, version status,
+   the analyst agent's why / action / question) with empty `decision`, `note` and
+   `action_override`, and one item per open verifier issue with empty `resolution` and `note`.
+2. `review` shows each undecided finding and asks: **[a]pprove**, **[e]dit** (type a new
+   action text and/or a note), **[r]eject** (a reason is required, e.g. "not applicable:
+   version confirmed patched", "accepted risk", "duplicate") or **[s]kip** for now. A finding
+   that needs analyst judgment shows the agent's question, and approving it requires an
+   answer. Then each open issue: **[r]esolved** or **[a]ccepted**, with a note. Every answer
+   is saved to `review.json` (and the audit log) at once, so you can stop with Ctrl-D and
+   run `review` again later: it only shows what is still undecided.
+   A decisions file looks like this:
+   ```json
+   {"findings": [{"cve_id": "CVE-2025-0282", "asset_id": "LCU-003", "decision": "approved",
+                  "action_override": "Patch this week.", "note": "Owner agreed."},
+                 {"cve_id": "CVE-2024-21762", "asset_id": "LCU-001", "decision": "rejected",
+                  "note": "not applicable: version confirmed patched"}],
+    "issues": [{"id": "I1", "resolution": "resolved", "note": "Removed from the brief."}]}
+   ```
+3. `finalize` refuses, and lists what is missing, until every finding has a decision, every
+   rejection a reason, every judgment finding an answer, every issue a resolution and a note,
+   and an analyst name is set. It also refuses if `review.json` no longer matches the
+   decisions recorded in the audit log (a decision typed into the file by hand). Then it
+   builds the graph again, opens the same checkpoint and resumes the paused run with
+   `Command(resume=<decisions>)`; the `finalize` node writes `out/final_brief.md`.
+
+How the pause works: LangGraph's `interrupt()` (from `langgraph.types`, langgraph 1.3.4)
+stops the run inside `human_review` and returns its argument (the review items) to the
+caller, which writes `review.json`. The state is saved by `SqliteSaver` (package
+`langgraph-checkpoint-sqlite` 3.2.0) in `out/checkpoint.sqlite`, under the thread id = the
+run id. A later process builds a new graph with the same file and calls
+`graph.invoke(Command(resume=...), {"configurable": {"thread_id": run_id}})`; the earlier
+nodes do not run again. The checkpointer may only rebuild the project's own state classes
+(`allowed_msgpack_modules`).
+
+Code: `src/vulntriage/review.py` (review.json, decisions, the terminal walk-through),
+`src/vulntriage/audit.py` (the hash-chained log), `src/vulntriage/agents/final_brief.py`
+(the final brief) and the two new nodes in `src/vulntriage/agents/graph.py`.
+
+### What the analyst can and cannot change
+
+| Can change | Cannot change |
+|---|---|
+| the decision: approved or rejected | the score, the band (P1/P2/P3), the version status |
+| a note (the reason for a rejection, the answer to a judgment question) | which findings are covered, the counts |
+| the action text (shown as "(analyst edit)") | the agent's "why", the method section |
+
+Scores, bands and version statuses come from the saved graph state, never from
+`review.json`: changing them in the file has no effect (a test checks this).
+
+### The final brief
+
+Built by code from the approved material, with no model call: "Approved by <analyst> on
+<date, UTC>" and the run id at the top; executive numbers counted again from what was
+approved; Fix now / This week / Schedule tables with only the approved findings (an edited
+action is marked "(analyst edit)"); "Analyst notes"; "Needs analyst judgment" with the
+analyst's answers; "Rejected by the analyst" (finding, reason, who, when); "Set aside"
+counts; the same code-written method section; and the closing line
+"Final: approved by <analyst>." instead of "not final until approved".
+
+### The audit log
+
+`out/audit_log.jsonl` is append-only, one JSON object per line: `seq`, `time` (UTC),
+`event`, `actor` (`system`, `model:<name>` or `analyst:<name>`), `details`, `prev_hash`
+and `hash`. `hash` is the SHA-256 of the entry's canonical JSON (sorted keys, no spaces)
+without the `hash` field; `prev_hash` is the previous line's hash (64 zeros for the first
+line). Each line therefore depends on all the lines before it.
+
+| Event | Details |
+|---|---|
+| run_started | run id, inventory file name and SHA-256, KEV catalog version, feed mode, model, top N |
+| findings_selected | each covered finding: CVE, asset, score, band, version status |
+| model_call | node, model, served_by, tokens, estimated cost, stop reason, request id, time of the call |
+| verifier_result | status, revisions, issues found, the open issues |
+| review_requested | number of findings and open issues, SHA-256 of the draft brief |
+| analyst_decision | one per answer: decision or resolution, note, whether the action was edited, SHA-256 of the edited action |
+| finalized | analyst, time, approved / rejected counts, SHA-256 of `final_brief.md` |
+
+Prompts and the API key never go into the log (a test checks this with a fake key). The
+`brief` events are written when the run pauses (each `model_call` keeps the time of the
+call); `analyst_decision` lines are written as each answer is given. `out/run_log.jsonl`
+stays as it was in stage 2, for node timings and cost; the audit log is the record.
+
+`python -m vulntriage audit --out out/` checks every line (valid JSON, written in canonical
+form, `seq` in order, `prev_hash` equal to the previous hash, `hash` equal to the
+recomputed one) and that `final_brief.md` still has the SHA-256 recorded in the last
+`finalized` event. It prints `OK: ...` (exit 0) or `BROKEN: line N: ...` (exit 1) with the
+first broken line. Two real lines from a dry run:
+
+```
+{"actor":"system","details":{"draft_sha256":"65d349f310a050040d4ab3976ef74e541441c9549679bccc95ff05033ec8eda9","findings":10,"open_issues":0,"run_id":"20261217T200708Z-b3f4e5"},"event":"review_requested","hash":"cd41be9d8f5b1eeb88796272f2f90be7ec6a8479f3de133efd56ac51a9b9e463","prev_hash":"aa2f81075365d1035c11420c37315996e9c4955556200cf67e061d1edad35cb0","seq":7,"time":"2026-12-17T20:07:09+00:00"}
+{"actor":"analyst:Sample Analyst","details":{"action_edited":false,"action_sha256":null,"asset_id":"LCU-003","cve_id":"CVE-2025-22457","decision":"approved","item":"finding","note":"","run_id":"20261217T200708Z-b3f4e5"},"event":"analyst_decision","hash":"72f77e044b0a50f30a26ace5f37538810808e79f0a0b2a16389eaaee637057e7","prev_hash":"cd41be9d8f5b1eeb88796272f2f90be7ec6a8479f3de133efd56ac51a9b9e463","seq":8,"time":"2026-12-17T20:07:09+00:00"}
+```
+
+The second line's `prev_hash` is the first line's `hash`.
+
+### Samples
+
+`docs/sample_final_brief.md` and `docs/sample_audit_log.jsonl` come from a **dry run with
+the fake model** (no Claude call) on the **fictional** Lakeshore Credit Union inventory,
+followed by a scripted review as "Sample Analyst": 9 findings approved, 1 action edited,
+1 finding rejected with a reason. The two files belong together: copy them into a folder
+as `final_brief.md` and `audit_log.jsonl` and `audit` reports OK.
+
+### Stage 3 limits
+
+- The analyst name is whatever is typed after `--analyst`; there are no accounts or
+  signatures. The log shows who claimed to decide, not proof of identity.
+- Tamper-evident, not tamper-proof: someone who can write the file can rebuild the whole
+  chain. Keeping the last hash somewhere else (a ticket, an email) closes that gap.
+- A run that crashes before the pause leaves only a `run_failed` line in the audit log
+  (details stay in `run_log.jsonl`).
+- One review per run: after `finalize`, a new decision needs a new `brief` run.
+- The checkpoint file holds the full state of the paused run (findings, analyses, draft):
+  treat `out/` as confidential for a real client.

@@ -20,10 +20,12 @@ PART_MEANING = {
 }
 
 
-def method_and_sources() -> str:
-    """The method section and the "not final" line, written by code from the real weights.
+def method_and_sources(closing: str = NOT_FINAL_LINE) -> str:
+    """The method section and the closing line, written by code from the real weights.
 
-    The model never writes this part, so it cannot misdescribe the scoring.
+    The model never writes this part, so it cannot misdescribe the scoring. The
+    closing line is the "not final" line for a draft, "Final: approved by ..." for
+    the final brief.
     """
     lines = [
         METHOD_HEADING,
@@ -57,7 +59,7 @@ def method_and_sources() -> str:
         "Sources: CISA KEV https://www.cisa.gov/known-exploited-vulnerabilities-catalog , "
         "FIRST EPSS https://www.first.org/epss/ , NIST NVD https://nvd.nist.gov/",
         "",
-        NOT_FINAL_LINE,
+        closing,
     ]
     return "\n".join(lines) + "\n"
 
