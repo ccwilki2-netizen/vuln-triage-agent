@@ -19,7 +19,15 @@ software inventory, and keeps a human analyst in control of every conclusion.
    band or version status. `finalize` resumes the run with `Command(resume=...)` and code builds the final brief from
    approved findings only. Every step (run, selection, model calls, verifier result, each decision, the final brief's
    SHA-256) goes to an append-only JSON-lines audit log with a SHA-256 hash chain, which `audit` verifies.
-4. **Evaluation and polish.** Tests for the agents, including prompt-injection cases, plus a small web review page.
+4. **Evaluation and polish.**
+   - **4a. Evaluation harness (done).** `python -m vulntriage eval` measures the safeguards and writes the numbers
+     down: the version matcher against hand-labeled cases, the verifier against seeded errors, prompt-injection
+     strings planted in a copy of the data, and pass/fail control checks of the review and audit flow. Free by
+     default (fake model); the live parts run only with `--live`, inside `--max-cost`. The first run found real
+     gaps (a letter suffix read as a pre-release, three seeded errors missed, quoted draft text outside the data
+     block, an invented CVE id reaching the final brief); all were fixed and re-measured. See docs/EVALUATION.md.
+   - **4b. Live evaluation and final sample run (pending).** Run the live parts with the real model and record the
+     results.
 
 ## Principles
 

@@ -295,7 +295,8 @@ def build_graph(model, inventory_path: str | Path, out_dir: str | Path, offline:
         """Pause for the analyst. interrupt() stops the run here and hands `request` to
         the caller; when the run is resumed with Command(resume=answer), interrupt()
         returns `answer` and this node runs again from the top (it has no side effects)."""
-        request = build_request(state["selected"], state["analyses"], open_issues(state))
+        known_cves = {f.kev.cve_id for f in state["findings"]}
+        request = build_request(state["selected"], state["analyses"], open_issues(state), known_cves)
         answer = interrupt(request)
         return {"review": merge_answer(request, answer)}
 

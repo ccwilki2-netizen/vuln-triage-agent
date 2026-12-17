@@ -16,11 +16,12 @@ import json
 import re
 from pathlib import Path
 
-from packaging.version import InvalidVersion, Version
+from packaging.version import Version
 
 from vulntriage.models import Asset, KevEntry, NvdRecord, VersionRange
 
 DEFAULT_ALIASES = Path(__file__).resolve().parents[2] / "data" / "aliases.json"
+PLAIN_VERSION = re.compile(r"v?\d+(\.\d+)*")  # 7.2.6, 2023.0.1, v8.0: numbers and dots only
 
 
 # ---------- Step 1: name matching ----------
@@ -82,11 +83,16 @@ def version_tokens(text: str) -> list[int | str]:
 
 
 def _parse(text: str) -> Version | None:
-    """Turn '7.2.6' into a standard Version, or None if it is not a standard version."""
-    try:
-        return Version(text)
-    except InvalidVersion:
-        return None
+    """Turn '7.2.6' into a standard Version. Only plain dotted numbers qualify.
+
+    A version with letters ('1.0.2a', '8.0b', '5.4.0rc1') returns None and is left to
+    the token rules in compare_versions. The standard rules would read a trailing
+    'a' as "alpha, so BEFORE 1.0.2", while vendors such as OpenSSL and VMware use
+    letters for patch releases that come AFTER the base version. Guessing wrong
+    there would hide a vulnerable asset, so we do not guess.
+    """
+    text = text.strip()
+    return Version(text) if PLAIN_VERSION.fullmatch(text) else None
 
 
 def _three_way(a, b) -> int:
@@ -101,9 +107,16 @@ def _three_way(a, b) -> int:
 def compare_versions(a: str, b: str) -> int | None:
     """Return -1 if a < b, 0 if equal, 1 if a > b, or None when we cannot tell.
 
-    First choice: Python's standard version rules, when both sides follow them.
-    Otherwise we compare tokens: identical tokens are equal; numbers-only token
-    lists are compared number by number; anything else with letters is undecided.
+    Plain dotted numbers (7.2.6 vs 7.2.10): Python's standard version rules.
+    Anything else is split into tokens (numbers and letter groups), then:
+    - identical token lists are equal;
+    - numbers-only lists are compared number by number (14.1-47.46 vs 14.1-47.48);
+    - letters are never put in an order. If both versions have letters and the
+      letters differ (1.0.2k vs 1.0.2u, Cisco trains SXI vs SE), we cannot tell;
+    - otherwise we walk both lists from the left: at the first place they differ,
+      two numbers decide (22.7R2.3 vs 22.7R2.4, '7.2.6 build 1575' vs 7.2.7).
+      A letter at that place, or one version just being the other plus more parts
+      (9.0.0 vs 9.0.0.M1, 1.0.2 vs 1.0.2a), means we cannot tell.
     """
     version_a, version_b = _parse(a), _parse(b)
     if version_a is not None and version_b is not None:
@@ -114,6 +127,17 @@ def compare_versions(a: str, b: str) -> int | None:
         return 0
     if all(isinstance(t, int) for t in tokens_a + tokens_b):
         return _three_way(tokens_a, tokens_b)
+
+    letters_a = [t for t in tokens_a if isinstance(t, str)]
+    letters_b = [t for t in tokens_b if isinstance(t, str)]
+    if letters_a and letters_b and letters_a != letters_b:
+        return None
+    for token_a, token_b in zip(tokens_a, tokens_b):
+        if token_a == token_b:
+            continue
+        if isinstance(token_a, int) and isinstance(token_b, int):
+            return _three_way(token_a, token_b)
+        return None
     return None
 
 

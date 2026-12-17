@@ -1,4 +1,6 @@
 > Generated on 2026-12-17 from the sample (fictional) inventory with `--offline --top 8` (claude-opus-5-5). The report body is as the model produced it; the "Method and sources" section is the code-generated one introduced right after that run. Review notes kept as they were.
+>
+> This sample is older than the version-matcher fix described in docs/EVALUATION.md. With the current code the last row, CVE-2026-104935 on LCU-003, is `not_affected` (22.7 is below the 25.1 ranges whatever follows the "R") and would not be in the brief; the counts are now 57 active, 15 REVIEW and 65 suppressed. A fresh live sample comes with the live evaluation (stage 4b).
 
 # Vulnerability Intelligence Brief: Known Exploited Vulnerabilities
 

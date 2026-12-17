@@ -13,9 +13,15 @@ What the analyst can change: the decision (approved / rejected), a note (the rea
 for a rejection, the answer to an analyst question), and the action text. Nothing
 else: scores, bands and version statuses are taken from the graph state, never from
 review.json, so editing them in the file changes nothing.
+
+One more rule, found by the evaluation (an invented CVE id copied from feed text
+into an action reached the final brief): when the agent's text for a finding names
+a CVE id that is not in this run's data, the finding can only be approved with an
+action the analyst wrote themselves, and the final brief never prints that id.
 """
 
 import json
+import re
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -27,22 +33,43 @@ DECISIONS = ("approved", "rejected")
 RESOLUTIONS = ("resolved", "accepted")
 
 
+CVE_RE = re.compile(r"CVE-\d{4}-\d{4,7}")
+
+
 class ReviewError(Exception):
     """A decision that cannot be accepted (bad value, reason missing, unknown finding...)."""
 
 
+def cves_not_in_run(text: str, known_cves: set[str]) -> list[str]:
+    """CVE ids in `text` that are not in this run's data: invented, or out of scope."""
+    return sorted(set(CVE_RE.findall(text or "")) - known_cves)
+
+
+def approval_problem(item: dict, action_override: str) -> str:
+    """Why this finding cannot be approved as it stands, or "" when it can."""
+    extra = item.get("unverified_cves") or []
+    if extra and not action_override.strip():
+        return (f"the agent's text names {', '.join(extra)}, which is not in this run's data: "
+                "approve it with an action in your own words (edit), or reject it")
+    return ""
+
+
 # --- building the review request (pure functions, used inside the graph node) -----------
 
-def build_request(selected, analyses, open_issues) -> dict:
+def build_request(selected, analyses, open_issues, known_cves: set[str] | None = None) -> dict:
     """The items the analyst must decide on, built by code from the graph state.
 
     `selected` are Finding objects, `analyses` FindingAnalysis objects and
-    `open_issues` Issue objects. Returns plain JSON-ready dicts.
+    `open_issues` Issue objects. `known_cves` are the CVE ids of every finding in the
+    run (default: the selected ones). Returns plain JSON-ready dicts.
     """
+    if known_cves is None:
+        known_cves = {f.kev.cve_id for f in selected}
     by_key = {(a.cve_id, a.asset_id): a for a in analyses}
     findings = []
     for f in selected:
         a = by_key.get((f.kev.cve_id, f.asset.asset_id))
+        agent_text = " ".join([a.why_it_matters, a.recommended_action, a.analyst_question or ""]) if a else ""
         findings.append({
             "cve_id": f.kev.cve_id,
             "asset_id": f.asset.asset_id,
@@ -55,9 +82,11 @@ def build_request(selected, analyses, open_issues) -> dict:
             "action": a.recommended_action if a else "",
             "question": (a.analyst_question if a else None) or (
                 f.judgment_reason if f.needs_analyst_judgment else None),
+            "unverified_cves": cves_not_in_run(agent_text, known_cves),
             "decision": "", "note": "", "action_override": "", "decided_by": "", "decided_at": "",
         })
     issues = [{"id": f"I{n}", "kind": i.kind, "text": i.text, "where": i.where,
+               "unverified_cves": cves_not_in_run(i.text, known_cves),
                "resolution": "", "note": "", "decided_by": "", "decided_at": ""}
               for n, i in enumerate(open_issues, start=1)]
     return {"findings": findings, "issues": issues}
@@ -120,6 +149,8 @@ def missing_items(review: dict) -> list[str]:
             missing.append(f"{label(item)}: rejected without a reason")
         elif item["needs_analyst_judgment"] and not item["note"].strip():
             missing.append(f"{label(item)}: needs an answer to the analyst question (in the note)")
+        elif item["decision"] == "approved" and approval_problem(item, item["action_override"]):
+            missing.append(f"{label(item)}: {approval_problem(item, item['action_override'])}")
     for item in review["issues"]:
         if item["resolution"] not in RESOLUTIONS:
             missing.append(f"{label(item)}: no resolution")
@@ -171,6 +202,8 @@ def decide_finding(out_dir, review: dict, item: dict, analyst: str, decision: st
         raise ReviewError(f"{label(item)}: a rejection needs a reason")
     if decision == "approved" and item["needs_analyst_judgment"] and not note:
         raise ReviewError(f"{label(item)}: answer the analyst question in the note")
+    if decision == "approved" and approval_problem(item, action_override):
+        raise ReviewError(f"{label(item)}: {approval_problem(item, action_override)}")
     if decision == "rejected":
         action_override = ""  # a rejected finding has no action
     item.update(decision=decision, note=note, action_override=action_override)
@@ -235,6 +268,8 @@ def _check_finding(item: dict, d: dict) -> None:
         raise ReviewError(f"{label(item)}: a rejection needs a reason")
     if d["decision"] == "approved" and item["needs_analyst_judgment"] and not note:
         raise ReviewError(f"{label(item)}: answer the analyst question in the note")
+    if d["decision"] == "approved" and approval_problem(item, d.get("action_override", "")):
+        raise ReviewError(f"{label(item)}: {approval_problem(item, d.get('action_override', ''))}")
 
 
 def _check_issue(item: dict, d: dict) -> None:
@@ -264,6 +299,8 @@ def interactive_review(out_dir, review: dict, analyst: str) -> None:
             print(f"  Action: {item['action']}")
             if item["question"]:
                 print(f"  Question for you: {item['question']}")
+            if item.get("unverified_cves"):
+                print(f"  Warning: {approval_problem(item, '')}.")
             _review_one_finding(out_dir, review, item, analyst)
         for item in [i for i in review["issues"] if not i["resolution"]]:
             print(f"\n{label(item)} [{item['kind']}] {item['text']} ({item['where']})")
@@ -277,8 +314,13 @@ def _review_one_finding(out_dir, review: dict, item: dict, analyst: str) -> None
         choice = _ask("  [a]pprove, [e]dit, [r]eject, [s]kip: ").lower()
         if choice == "s":
             return
+        if choice == "a" and item.get("unverified_cves"):
+            print("  This finding needs an action in your own words: type e to edit, or r to reject.")
+            continue
         if choice in ("a", "e"):
             override = _ask("  New action text (Enter keeps the agent's): ") if choice == "e" else ""
+            while item.get("unverified_cves") and not override:
+                override = _ask("  An action in your own words is required: ")
             prompt = "  Your answer to the question: " if item["needs_analyst_judgment"] else "  Note (optional): "
             note = _ask(prompt)
             while item["needs_analyst_judgment"] and not note:

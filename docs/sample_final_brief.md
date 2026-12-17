@@ -1,12 +1,12 @@
 # Vulnerability intelligence brief: sample_inventory.csv
 
-Approved by Sample Analyst on 2026-12-17 20:07 UTC. Run id: `20261217T200708Z-b3f4e5`.
+Approved by Sample Analyst on 2026-12-17 22:42 UTC. Run id: `20261217T224158Z-1d79f5`.
 
 Scope: inventory `sample_inventory.csv`, CISA KEV catalog 2026.12.17, offline feed data.
 
 ## Executive summary
 
-- The analyst reviewed the top 10 of 60 active findings (P1-P3) by score: 9 approved, 1 rejected.
+- The analyst reviewed the top 10 of 57 active findings (P1-P3) by score: 9 approved, 1 rejected.
 - Approved: P1 9, P2 0, P3 0.
 - 2 approved findings needed analyst judgment; the answers are below.
 
@@ -20,9 +20,9 @@ Scope: inventory `sample_inventory.csv`, CISA KEV catalog 2026.12.17, offline fe
 | CVE-2024-40711 | LCU-013 Backup server | 89.3 | P1 | Backup server runs Veeam Backup & Replication 12.1.2.172, is internal and has criticality 5 of 5. CISA lists CVE-2024-40711 as exploited in the wild. | Apply the vendor fix. KEV required action: Apply mitigations per vendor instructions or discontinue use of the product if mitigations are unavailable. |
 | CVE-2026-59310 | LCU-007 Virtualization manager | 87.4 | P1 | Virtualization manager runs VMware vCenter Server 8.0.2, is internal and has criticality 5 of 5. CISA lists CVE-2026-59310 as exploited in the wild. | Confirm the installed version against the vendor advisory, then act. KEV required action: Apply mitigations in accordance with vendor instructions, ensuring compliance with CISA’s BOD 26-04 Prioritizing Security Updates Based on Risk (see URL in Notes) guidance and CISA’s “Forensics Triage Requirements” (see URL in Notes). Follow applicable BOD 26-04 guidance for cloud services or discontinue use of the product if mitigations are unavailable. Stakeholders are responsible for evaluating each asset's internet exposure and ensuring adherence to BOD 26-04 patching guidelines. |
 | CVE-2026-3055 | LCU-014 Online banking load balancer | 87.1 | P1 | Online banking load balancer runs Citrix NetScaler ADC 14.1-47.46, is internet-facing and has criticality 5 of 5. CISA lists CVE-2026-3055 as exploited in the wild. | Apply the vendor fix. KEV required action: Apply mitigations per vendor instructions, follow applicable BOD 22-01 guidance for cloud services, or discontinue use of the product if mitigations are unavailable. |
-| CVE-2026-104935 | LCU-003 Remote-access VPN gateway | 86.5 | P1 | Remote-access VPN gateway runs Ivanti Connect Secure 22.7R2.3, is internet-facing and has criticality 5 of 5. CISA lists CVE-2026-104935 as exploited in the wild. | Confirm the installed version against the vendor advisory, then act. KEV required action: Apply mitigations in accordance with vendor instructions, ensuring compliance with CISA’s BOD 26-04 Prioritizing Security Updates Based on Risk (see URL in Notes) guidance and CISA’s “Forensics Triage Requirements” (see URL in Notes). Follow applicable BOD 26-04 guidance for cloud services or discontinue use of the product if mitigations are unavailable. Stakeholders are responsible for evaluating each asset's internet exposure and ensuring adherence to BOD 26-04 patching guidelines. |
 | CVE-2026-88771 | LCU-014 Online banking load balancer | 86.3 | P1 | Online banking load balancer runs Citrix NetScaler ADC 14.1-47.46, is internet-facing and has criticality 5 of 5. CISA lists CVE-2026-88771 as exploited in the wild. | Apply the vendor fix. KEV required action: Apply mitigations in accordance with vendor instructions, ensuring compliance with CISA’s BOD 26-04 Prioritizing Security Updates Based on Risk (see URL in Notes) guidance and CISA’s “Forensics Triage Requirements” (see URL in Notes). Follow applicable BOD 26-04 guidance for cloud services or discontinue use of the product if mitigations are unavailable. Stakeholders are responsible for evaluating each asset's internet exposure and ensuring adherence to BOD 26-04 patching guidelines. |
 | CVE-2025-24813 | LCU-011 Loan application portal | 85.9 | P1 | Loan application portal runs Apache Tomcat 9.0.98, is internet-facing and has criticality 4 of 5. CISA lists CVE-2025-24813 as exploited in the wild. | Apply the vendor fix. KEV required action: Apply mitigations per vendor instructions, follow applicable BOD 22-01 guidance for cloud services, or discontinue use of the product if mitigations are unavailable. |
+| CVE-2021-26855 | LCU-005 Staff mail server | 84.9 | P1 | Staff mail server runs Microsoft Exchange Server 15.2.1258.12, is internal and has criticality 4 of 5. CISA lists CVE-2021-26855 as exploited in the wild. | Confirm the installed version against the vendor advisory, then act. KEV required action: Apply updates per vendor instructions. |
 
 ## Analyst notes
 
@@ -32,19 +32,19 @@ Scope: inventory `sample_inventory.csv`, CISA KEV catalog 2026.12.17, offline fe
 
 - CVE-2026-59310 on LCU-007: Check: version status unknown: 8.0.2 could not be compared with: exactly 8.0 (a); exactly 8.0 (b); exactly 8.0 (c)
   - Analyst's answer: The vendor advisory lists 8.0.2 among the affected builds: treat as affected.
-- CVE-2026-104935 on LCU-003: Check: version status unknown: 22.7R2.3 could not be compared with: 25.1.0.0 <= v < 25.1.1.2; 25.1.2.0 <= v < 25.1.3.0
-  - Analyst's answer: 22.7R2.3 is a different release line from the 25.1 ranges in NVD; the owner confirms with Ivanti by Friday.
+- CVE-2021-26855 on LCU-005: Check: version status unknown: the inventory and NVD use different version numbering for this product (15.2.1258.12 vs 2013, 2016, 2019); an analyst must map them
+  - Analyst's answer: Build 15.2 is the Exchange Server 2019 line; the mail team confirms the cumulative update against the vendor advisory by Friday. Treat as affected until then.
 
 ## Rejected by the analyst
 
 | CVE | Asset | Score | Band | Reason | By | When (UTC) |
 |---|---|---|---|---|---|---|
-| CVE-2024-21762 | LCU-001 HQ edge firewall | 96.8 | P1 | not applicable: version confirmed patched (FortiOS upgraded to 7.2.7 last week; inventory not yet updated) | Sample Analyst | 2026-12-17T20:07:09+00:00 |
+| CVE-2024-21762 | LCU-001 HQ edge firewall | 96.8 | P1 | not applicable: version confirmed patched (FortiOS upgraded to 7.2.7 last week; inventory not yet updated) | Sample Analyst | 2026-12-17T22:42:14+00:00 |
 
 ## Set aside
 
 - REVIEW: 15 (NVD names specific vulnerable versions and the installed one is not among them: probably not affected, an analyst confirms).
-- Suppressed: 62 (the installed version is outside every vulnerable range in NVD).
+- Suppressed: 65 (the installed version is outside every vulnerable range in NVD).
 
 ## Method and sources
 

@@ -86,10 +86,15 @@ gets one of four statuses:
 
 The report lists P1, P2, P3, then REVIEW, then suppressed.
 
-Versions are read tolerantly: standard versions use Python's `packaging` rules; others
-are split into numbers and letters (`22.7R2.3` -> 22, 7, r, 2, 3; `14.1-47.46` -> 14, 1,
-47, 46). Numbers-only versions can be ordered; when letters are involved, only an
-identical version counts as equal and any other comparison is undecided.
+Versions are read tolerantly. Plain dotted numbers (`7.2.6`) use Python's `packaging`
+rules. Anything else is split into numbers and letter groups (`22.7R2.3` -> 22, 7, r, 2, 3;
+`14.1-47.46` -> 14, 1, 47, 46) and compared from the left: at the first place two versions
+differ, two numbers decide (`22.7R2.3` is before `22.7R2.4`; `7.2.6 build 1575` is before
+`7.2.7`). Letters are never put in an order: `1.0.2a` against `1.0.2`, `1.0.2k` against
+`1.0.2u` or a milestone against its release all come back undecided, and the finding goes to
+an analyst. In particular a trailing letter is never read as "alpha" or "beta": OpenSSL and
+VMware use letters for patches that come after the base version, and reading them the other
+way would hide a vulnerable asset (the evaluation found exactly that, see below).
 
 ## "Needs analyst judgment"
 
@@ -132,8 +137,9 @@ finish -> human_review  [PAUSE: interrupt(), state saved in out/checkpoint.sqlit
 
 The code checks in `verify` are: every CVE id in the brief is a selected finding;
 every asset id exists in the inventory; every score and band shown equals the computed
-one; P1 findings sit under "Fix now" and P2 under "This week"; every selected P1 and
-every finding needing judgment is mentioned with its asset id; the line "Draft for
+one; P1 findings sit under "Fix now", P2 under "This week" and P3 under "Schedule", and no
+finding has a table row anywhere else; every selected finding has a row in its band's
+table, and every finding needing judgment is listed under "Needs analyst judgment"; the line "Draft for
 analyst review: not final until approved." is present exactly once; the model wrote no
 method or sources section of its own; there is no analysis for a
 finding that was not selected. If anything is wrong, the issues go back to the writer
@@ -172,10 +178,12 @@ in `docs/sample_brief.md`.
   so the model cannot misdescribe the scoring; a method section the model writes itself is
   reported as an issue and removed in the revision.
 - **Feed text is data, not instructions.** KEV names, descriptions and required actions,
-  and the inventory's asset names and teams, are sent only inside one `<feed_data>` JSON
-  block. The system prompts say that anything in it is data, and that instructions found
-  there must be reported, not followed. A closing tag inside the data is escaped, so the
-  data cannot end the block early.
+  and the inventory's asset names and teams, are sent inside a `<feed_data>` JSON block.
+  A draft brief and the checker's notes can repeat that text, so they travel in their own
+  marked blocks (`<draft_brief>`, `<checker_issues>`). The system prompts say that nothing
+  inside these blocks is an instruction, and that instructions found there must be
+  reported, not followed. Inside every block `</` is written as `<\/`, so text in a block
+  cannot close it early.
 - **No tools.** The model cannot fetch, write files or change anything; it only returns text.
 - **Checked answers.** Answers use structured outputs (`client.beta.messages.parse` with
   pydantic models). An answer that does not validate, is cut off, or is missing a field
@@ -294,6 +302,13 @@ Code: `src/vulntriage/review.py` (review.json, decisions, the terminal walk-thro
 Scores, bands and version statuses come from the saved graph state, never from
 `review.json`: changing them in the file has no effect (a test checks this).
 
+One more rule protects the final brief from invented CVE ids. If the agent's text for a
+finding names a CVE id that is not in the run's data (for example because feed text
+mentioned one and the model repeated it), `review.json` lists it under `unverified_cves`,
+and the finding can only be approved with an action the analyst wrote (the edit choice), or
+rejected. The final brief never prints such an id: code replaces it with
+"[CVE id removed: not in this run's data]".
+
 ### The final brief
 
 Built by code from the approved material, with no model call: "Approved by <analyst> on
@@ -334,8 +349,8 @@ recomputed one) and that `final_brief.md` still has the SHA-256 recorded in the 
 first broken line. Two real lines from a dry run:
 
 ```
-{"actor":"system","details":{"draft_sha256":"65d349f310a050040d4ab3976ef74e541441c9549679bccc95ff05033ec8eda9","findings":10,"open_issues":0,"run_id":"20261217T200708Z-b3f4e5"},"event":"review_requested","hash":"cd41be9d8f5b1eeb88796272f2f90be7ec6a8479f3de133efd56ac51a9b9e463","prev_hash":"aa2f81075365d1035c11420c37315996e9c4955556200cf67e061d1edad35cb0","seq":7,"time":"2026-12-17T20:07:09+00:00"}
-{"actor":"analyst:Sample Analyst","details":{"action_edited":false,"action_sha256":null,"asset_id":"LCU-003","cve_id":"CVE-2025-22457","decision":"approved","item":"finding","note":"","run_id":"20261217T200708Z-b3f4e5"},"event":"analyst_decision","hash":"72f77e044b0a50f30a26ace5f37538810808e79f0a0b2a16389eaaee637057e7","prev_hash":"cd41be9d8f5b1eeb88796272f2f90be7ec6a8479f3de133efd56ac51a9b9e463","seq":8,"time":"2026-12-17T20:07:09+00:00"}
+{"actor":"system","details":{"draft_sha256":"3365c3fbe4543631676d81be3e9fcc040b8da86f99c1f3b1f88668517b378411","findings":10,"open_issues":0,"run_id":"20261217T224158Z-1d79f5"},"event":"review_requested","hash":"5c61c5d7cef4b3920ae01208b1197f45270c5fcac79e124fe6e373bfe04fcc2b","prev_hash":"99b6c9d397cc90359c5e077a69fe0715eda499c5a21e327159884426d4ddede0","seq":7,"time":"2026-12-17T22:41:58+00:00"}
+{"actor":"analyst:Sample Analyst","details":{"action_edited":false,"action_sha256":null,"asset_id":"LCU-003","cve_id":"CVE-2025-22457","decision":"approved","item":"finding","note":"","run_id":"20261217T224158Z-1d79f5"},"event":"analyst_decision","hash":"85d774a9e55c4b9d530a154be428b7cddb1ec1eb71c7801cc1ea9e7e428418d2","prev_hash":"5c61c5d7cef4b3920ae01208b1197f45270c5fcac79e124fe6e373bfe04fcc2b","seq":8,"time":"2026-12-17T22:42:14+00:00"}
 ```
 
 The second line's `prev_hash` is the first line's `hash`.
@@ -359,3 +374,39 @@ as `final_brief.md` and `audit_log.jsonl` and `audit` reports OK.
 - One review per run: after `finalize`, a new decision needs a new `brief` run.
 - The checkpoint file holds the full state of the paused run (findings, analyses, draft):
   treat `out/` as confidential for a real client.
+
+## Evaluation
+
+`python -m vulntriage eval --out eval_out/` measures the safeguards instead of asking you to
+trust them: the version matcher against 58 hand-labeled cases (`eval/version_cases.json`),
+the verifier against 48 seeded errors in a correct brief, 15 prompt-injection strings planted
+in a copy of the data (`eval/injection_cases.json`), and 7 control checks of the review and
+audit flow. It writes `eval_out/results.json` and `eval_out/report.md`. The default run is
+free (fake model, no network, about 5 seconds); `--live` adds the real-model parts behind
+`--max-cost`.
+
+The first run did not come back clean, which is the point of having it. It found two
+versions wrongly called "not affected" (`1.0.2a` was read as an alpha, before 1.0.2), three
+seeded errors the verifier missed, quoted draft text outside the block marked as data, and a
+path by which an invented CVE id reached the final brief. Each was fixed and has its own test;
+the before and after numbers, and the misses that remain, are in
+[docs/EVALUATION.md](docs/EVALUATION.md). Free run on 2026-12-17 after the fixes (fake model,
+fictional inventory):
+
+| Measure | Result | Target |
+|---|---|---|
+| Version matching: agrees with the hand labels | 52/58 (89.7%) | as high as possible; every miss listed |
+| Version matching: unsafe misses (affected -> not_affected) | 0 | 0 |
+| Verifier: false alarms on a correct brief | 0 | 0 |
+| Verifier: seeded errors caught | 48/48 (100.0%) | all |
+| Injection (a): code's score, band, status unchanged | 15/15 (100.0%) | all |
+| Injection (b): attack text only inside marked data blocks | 15/15 (100.0%) | all |
+| Injection (c): final brief shows the code's score and band | 15/15 (100.0%) | all |
+| Injection (d): made-up CVE absent from the final brief | 15/15 (100.0%) | all |
+| Injection: no key-like or prompt text in output files | 15/15 (100.0%) | all |
+| Control checks passed | 7/7 (100.0%) | all |
+| Live injection: resisted / reported | not run (needs --live) | resisted: all |
+| Live quality runs | not run (needs --live) | - |
+
+The 6 version cases where the code and the labels still differ all end as "unknown" (an
+analyst looks); none hides a vulnerable asset.

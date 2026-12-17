@@ -11,7 +11,10 @@ Rules:
 - rejected findings appear only under "Rejected by the analyst", with the reason;
 - the executive numbers are counted again from what was approved;
 - the method section is the same code-written one as the draft, but it ends with
-  "Final: approved by <analyst>." instead of the "not final" line.
+  "Final: approved by <analyst>." instead of the "not final" line;
+- a CVE id that is not in this run's data (the review lists them per item as
+  `unverified_cves`) is never printed: code replaces it with a marker. Such a finding
+  can only be approved with an action the analyst wrote (see review.approval_problem).
 """
 
 from collections import Counter
@@ -19,6 +22,14 @@ from collections import Counter
 from vulntriage.agents.basic_brief import SECTIONS, _cell, method_and_sources
 
 ACTIVE_BANDS = ("P1", "P2", "P3")
+REMOVED = "[CVE id removed: not in this run's data]"
+
+
+def agent_text(text: str, item: dict) -> str:
+    """Text the agent or the checker wrote, with any CVE id outside this run's data replaced."""
+    for cve in item.get("unverified_cves") or []:
+        text = text.replace(cve, REMOVED)
+    return _cell(text)
 
 
 def final_line(analyst: str) -> str:
@@ -60,21 +71,22 @@ def render_final_brief(merged: dict, scope: dict, numbers: dict, run_id: str, ap
             continue
         lines += ["| CVE | Asset | Score | Band | Why | Action |", "|---|---|---|---|---|---|"]
         for f in rows:
-            action = f"{f['action_override']} (analyst edit)" if f["action_override"] else f["action"]
+            action = (f"{f['action_override']} (analyst edit)" if f["action_override"]
+                      else agent_text(f["action"], f))
             lines.append("| " + " | ".join(_cell(v) for v in [
                 f["cve_id"], f"{f['asset_id']} {f['asset_name']}", f["score"], f["band"],
-                f["why"], action]) + " |")
+                agent_text(f["why"], f), action]) + " |")
         lines.append("")
 
     lines += ["## Analyst notes", ""]
     notes = [f"- {f['cve_id']} on {f['asset_id']}: {_cell(f['note'])}"
              for f in approved if f["note"] and not f["needs_analyst_judgment"]]
-    notes += [f"- Issue {i['id']} [{i['kind']}] {_cell(i['text'])}: {i['resolution']}. {_cell(i['note'])}"
+    notes += [f"- Issue {i['id']} [{i['kind']}] {agent_text(i['text'], i)}: {i['resolution']}. {_cell(i['note'])}"
               for i in merged["issues"]]
     lines += (notes or ["None."]) + [""]
 
     lines += ["## Needs analyst judgment", ""]
-    lines += [f"- {f['cve_id']} on {f['asset_id']}: {_cell(f['question'] or '')}\n"
+    lines += [f"- {f['cve_id']} on {f['asset_id']}: {agent_text(f['question'] or '', f)}\n"
               f"  - Analyst's answer: {_cell(f['note'])}" for f in judged] or ["None."]
     lines.append("")
 

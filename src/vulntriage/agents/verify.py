@@ -5,8 +5,11 @@ Checks:
 - every asset id in the brief exists in the inventory;
 - every score and band shown equals the computed one (table columns, "score 87.4",
   "87.4/100", and P1/P2/P3/REVIEW on a line about one finding);
-- findings sit in the right section ("Fix now" = P1, "This week" = P2);
-- every selected P1 finding and every finding needing judgment is mentioned;
+- findings sit in the right section ("Fix now" = P1, "This week" = P2, "Schedule" = P3),
+  and no finding has a table row outside those three tables;
+- every selected finding has a row in its band's table (being named in a sentence or
+  in the judgment list is not enough), and every finding needing judgment is listed
+  under "Needs analyst judgment";
 - the "not final" line is present exactly once;
 - the model wrote no method or sources section of its own (code appends that one);
 - no analysis exists for a finding that was not selected.
@@ -67,7 +70,7 @@ def check_brief(brief: str, selected: list[Finding], inventory_ids: set[str],
     lines = brief.splitlines()
     section_band = None
     header: list[str] | None = None
-    mentioned: set[tuple[str, str]] = set()
+    rows: set[tuple[str, str]] = set()  # findings that have a row in a band table
     judgment_mentions: set[tuple[str, str]] = set()
     in_judgment = False
 
@@ -103,16 +106,21 @@ def check_brief(brief: str, selected: list[Finding], inventory_ids: set[str],
         if not found:
             continue
 
-        assets_here = set(_asset_ids(line))
-        for f in found:
-            if f.asset.asset_id in assets_here:
-                mentioned.add(_key(f))
-                if in_judgment:
-                    judgment_mentions.add(_key(f))
-
         label = ", ".join(f"{f.kev.cve_id} on {f.asset.asset_id}" for f in found)
         bands = {f.band for f in found}
         scores = {f.score for f in found}
+
+        assets_here = set(_asset_ids(line))
+        named_with_asset = [f for f in found if f.asset.asset_id in assets_here]
+        is_table_row = header is not None
+        if in_judgment:
+            judgment_mentions.update(_key(f) for f in named_with_asset)
+        elif is_table_row and section_band:
+            rows.update(_key(f) for f in named_with_asset)
+        elif is_table_row and named_with_asset:
+            issues.append(Issue(kind="wrong_section", where=where,
+                                text=f"{label} has a table row outside the Fix now / This week / "
+                                     "Schedule tables"))
 
         if section_band and any(f.band != section_band for f in found):
             issues.append(Issue(kind="wrong_section", where=where,
@@ -144,10 +152,11 @@ def check_brief(brief: str, selected: list[Finding], inventory_ids: set[str],
                                          f"{'/'.join(str(s) for s in sorted(scores))}"))
 
     for f in selected:
-        if f.band == "P1" and _key(f) not in mentioned:
-            issues.append(Issue(kind="missing_p1", where="whole brief",
-                                text=f"P1 finding {f.kev.cve_id} on {f.asset.asset_id} is not "
-                                     "mentioned (with its asset id)"))
+        if _key(f) not in rows:
+            issues.append(Issue(kind="missing_p1" if f.band == "P1" else "missing_row",
+                                where="whole brief",
+                                text=f"{f.band} finding {f.kev.cve_id} on {f.asset.asset_id} has no "
+                                     f"row (with its asset id) in the {f.band} table"))
         if f.needs_analyst_judgment and _key(f) not in judgment_mentions:
             issues.append(Issue(kind="missing_judgment", where="Needs analyst judgment",
                                 text=f"{f.kev.cve_id} on {f.asset.asset_id} needs analyst "

@@ -85,11 +85,35 @@ def test_version_tokens():
     ("14.1-47.46", "14.1-12.35", 1),  # numbers only: compared token by token
     ("14.1-47.46", "14.1", 1),
     ("22.7R2.3", "22.7r2.3", 0),  # identical tokens are equal
-    ("22.7R2.3", "22.7", None),  # letters involved and not identical: undecided
-    ("22.7R2.3", "22.7R2.4", None),
+    ("22.7R2.3", "22.7", None),  # one is the other plus more parts with letters: undecided
+    ("22.7R2.3", "22.7R2.4", -1),  # same letters: the first numbers that differ decide
+    ("22.7R1.2", "22.7R2", -1),
+    ("7.2.6 build 1575", "7.2.7", -1),  # the difference comes before any letter
+    ("9.0.98", "9.0.0.M1", 1),
+    ("10.2.1.7-50sv", "10.2.1.6-37sv", 1),
+    ("9.0.0", "9.0.0.M1", None),  # is a milestone before or after the release? we do not guess
+    ("1.0.2k", "1.0.2u", None),  # letters are never put in an order
+    ("12.2(33)SXI4", "12.2(55)SE", None),  # different Cisco trains: no order
 ])
 def test_compare_versions(a, b, expected):
     assert compare_versions(a, b) == expected
+
+
+@pytest.mark.parametrize("version, base", [
+    ("1.0.2a", "1.0.2"), ("1.0.2b", "1.0.2"), ("1.0.2c", "1.0.2"), ("8.0b", "8.0"), ("5.4.0rc1", "5.4.0"),
+])
+def test_a_letter_suffix_is_never_read_as_a_pre_release(version, base):
+    """Python's standard rules would call 1.0.2a an alpha, BEFORE 1.0.2. Vendors such as
+    OpenSSL use letters for patch releases AFTER it, so the answer must be 'cannot tell'."""
+    assert compare_versions(version, base) is None
+
+
+def test_letter_patch_release_is_never_silently_not_affected():
+    """Found by the evaluation set (cases V52 and V53): 1.0.2a with a range that starts at
+    1.0.2 was called not_affected. It must be unknown, so an analyst looks."""
+    status, _ = check_version(asset(version="1.0.2a"),
+                              record(fortios(start_including="1.0.2", end_excluding="1.0.2u")), ALIASES)
+    assert status == "unknown"
 
 
 # --- exact NVD versions, with and without an update field ---
@@ -126,7 +150,7 @@ def test_status_unknown_when_letters_block_the_comparison():
 
 
 def test_status_unknown_for_unparseable_range_bound():
-    status, _ = check_version(asset(version="7.2.6"), record(fortios(end_excluding="22.7R2.3")), ALIASES)
+    status, _ = check_version(asset(version="7.2.6"), record(fortios(end_excluding="7.2.6-hotfix")), ALIASES)
     assert status == "unknown"
 
 

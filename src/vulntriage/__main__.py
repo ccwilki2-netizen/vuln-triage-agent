@@ -1,10 +1,11 @@
-"""Command line: python -m vulntriage run|brief|review|finalize|audit ...
+"""Command line: python -m vulntriage run|brief|review|finalize|audit|eval ...
 
 `run` is stage 1 (findings only). `brief` is stage 2: the agent workflow that
 drafts and checks an intelligence brief (`--dry-run` uses no model and no key),
 then pauses for the analyst. Stage 3: `review` records the analyst's decisions,
 `finalize` resumes the paused workflow to write the final brief, and `audit`
-verifies the tamper-evident audit log.
+verifies the tamper-evident audit log. Stage 4a: `eval` measures how well the
+safeguards work (free by default; `--live` adds the paid parts).
 
 Exit codes: 0 = success, 1 = the run failed (bad inventory, feed down, missing
 snapshot), 2 = wrong command-line arguments.
@@ -12,6 +13,7 @@ snapshot), 2 = wrong command-line arguments.
 
 import argparse
 import sys
+from pathlib import Path
 
 from vulntriage.feeds.http import FeedError
 from vulntriage.inventory import InventoryError
@@ -56,6 +58,16 @@ def build_parser() -> argparse.ArgumentParser:
 
     audit_cmd = commands.add_parser("audit", help="verify the audit log hash chain and the final brief")
     audit_cmd.add_argument("--out", default="out", help="folder with audit_log.jsonl")
+
+    eval_cmd = commands.add_parser("eval", help="measure the safeguards; writes results.json and report.md")
+    eval_cmd.add_argument("--out", default="eval_out", help="folder for results.json and report.md")
+    eval_cmd.add_argument("--live", action="store_true",
+                          help="also run the paid parts with the real model (needs an API key)")
+    eval_cmd.add_argument("--runs", type=int, default=3, help="live quality runs (only with --live)")
+    eval_cmd.add_argument("--top", type=int, default=8, help="how many findings each brief covers")
+    eval_cmd.add_argument("--max-cost", type=float, default=2.00,
+                          help="spending limit for all live parts together (dollars)")
+    eval_cmd.add_argument("--model", default=None, help="Claude model id for --live")
     return parser
 
 
@@ -156,6 +168,37 @@ def run_audit_command(args) -> int:
     return 0 if ok else 1
 
 
+def run_eval_command(args) -> int:
+    """The `eval` command: free parts always; the live parts only with --live and a key."""
+    import anthropic
+
+    from vulntriage.agents.credentials import CredentialsError, load_api_key
+    from vulntriage.evaluation.labeled import LabeledDataError
+    from vulntriage.evaluation.report import terminal_table
+    from vulntriage.evaluation.runner import run_evaluation
+
+    if args.top < 1 or args.runs < 0 or args.max_cost < 0:
+        print("Error: --top must be at least 1, --runs and --max-cost not negative", file=sys.stderr)
+        return 2
+    client, model_name = None, ""
+    if args.live:
+        try:
+            client = anthropic.Anthropic(api_key=load_api_key())
+        except CredentialsError as error:
+            print(f"Error: --live needs an API key: {error}", file=sys.stderr)
+            return 1
+        model_name = choose_model(args.model)
+    try:
+        results = run_evaluation(args.out, top=args.top, client=client, model_name=model_name,
+                                 runs=args.runs, max_cost=args.max_cost)
+    except (LabeledDataError, FileNotFoundError) as error:
+        print(f"Error: {error}", file=sys.stderr)
+        return 1
+    print(terminal_table(results))
+    print(f"Wrote {Path(args.out) / 'results.json'} and {Path(args.out) / 'report.md'}")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     if args.command == "brief":
@@ -166,6 +209,8 @@ def main(argv: list[str] | None = None) -> int:
         return run_finalize_command(args)
     if args.command == "audit":
         return run_audit_command(args)
+    if args.command == "eval":
+        return run_eval_command(args)
     try:
         result = run(
             inventory_path=args.inventory,
