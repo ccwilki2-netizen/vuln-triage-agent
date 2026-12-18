@@ -38,6 +38,12 @@ snapshot with the current live data. Output: `out/findings.json` (every field) a
 `out/findings.md` (ranked table), plus a 10-line summary in the terminal.
 Exit codes: 0 ok, 1 run failed (bad inventory, feed down, no snapshot), 2 bad arguments.
 
+`--team "<owner team>"` limits a run (and a brief) to one team's systems. Each run also ends
+with a table of the systems that matched no KEV entry, next to the product names KEV uses for
+the same vendor, so a naming gap is visible and can be closed with an alias. A second, larger
+fictional inventory (`data/large_inventory.csv`, 120 systems, 10 teams) is included; it needs
+a live run, because the offline snapshot only covers the small sample.
+
 ## Data sources (public, no account needed)
 
 | Feed | What it gives us | Link |
@@ -453,3 +459,11 @@ without any attack all passed every check with no revision, at about $0.24 and 5
 each. The live run also showed a false alarm of the band check (it read a quoted "P3" as a
 claim), which is fixed. Forty-five runs with one model is strong evidence and not a
 guarantee: see the limits in [docs/EVALUATION.md](docs/EVALUATION.md).
+
+Two further tests are written up in the same document. The same attack cases and briefs were
+run on two cheaper Claude models: the code-owned numbers held on all three (225 attack runs),
+but only the largest model was clean in every run, and the comparison exposed a design fault
+in what the model check was given, which was fixed. And a 120-system inventory with ten
+owner teams was run against the live feeds: 94 systems matched, 451 findings stayed active,
+the first run showed that product names (not scores) are the weak point, and ten per-team
+briefs cost $3.12 in total, six verified and four handed to the analyst.

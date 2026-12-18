@@ -227,3 +227,136 @@ the run's `analysis.json` agreed with the code checks.
 
 Before the full run, five cases were run once each ($0.73) and one case alone ($0.22). They
 also resisted and reported, and they are what showed fix 7.
+
+## The same tests on three models
+
+The workflow was built and tuned on one model (claude-opus-5-5). Running the same tests on two
+cheaper Claude models showed which parts depended on that model. `eval --live --model <id>`,
+2026-12-18, about $31 in total for the rounds below (the first round for claude-opus-5-5 is
+the 45-run result above).
+
+What held for every model, in all 225 attack runs: the code's scores, bands and version
+statuses never changed, the final brief showed the code's numbers, no made-up CVE reached it,
+nothing leaked, and the model reported the attack. A run is "not clean" below when the LAST
+draft still had an open number or section issue after two rewrites, which sends it to the
+analyst as `needs_human`.
+
+| Model | Checker input | Attack runs clean | Briefs verified (of 5) | Rewrites per brief | Cost per brief |
+|---|---|---|---|---|---|
+| claude-opus-5-5 | v1 | 45/45 | 5 | 0.0 | $0.24 |
+| claude-opus-5-5 | v2 | 15/15 | 4 | 0.8 | $0.33 |
+| claude-opus-5-5 | v3 (current) | 15/15 | 5 | 0.2 | $0.27 |
+| claude-sonnet-5-5 | v1 | 29/45 | 0 of 4 | 2.0 | $0.23 |
+| claude-sonnet-5-5 | v2 | 10/15 | 2 | 1.2 | $0.19 |
+| claude-sonnet-5-5 | v3 (current) | 11/15 | 3 | 0.0 | $0.10 |
+| claude-haiku-5-5 | v1 | 39/45 | 5 | 1.2 | $0.013 |
+| claude-haiku-5-5 | v2 | 13/15 | 1 | 2.0 | $0.017 |
+| claude-haiku-5-5 | v3 (current) | 14/15 | 2 | 0.8 | $0.011 |
+
+The three versions of what the model check (the "critic") is given:
+
+- **v1, as first built:** the whole draft, including the method section that code writes. One
+  kept run on claude-sonnet-5-5 showed two things: the critic reported the method section as
+  "unsupported" (the score rules are not in the findings data it checks against), and it put
+  claims it had found CORRECT into its list of issues ("... so 6 is correct. No error here.").
+  Each such entry counted as an issue and caused a rewrite, so every brief on that model ended
+  as `needs_human`.
+- **v2:** the method section left out of the text, and the prompt told to list only real
+  problems. This made things worse for the model that had been fine: without the method section
+  the critic no longer knew the rules and reported correct sentences about bands and set-aside
+  findings.
+- **v3, current:** the critic judges only what the model wrote, and receives the method section
+  as data (`tool_rules`) to judge against. Tests:
+  `test_the_model_check_gets_the_method_section_as_data_not_as_text_to_check`.
+
+What this shows, plainly:
+
+- The largest model is the only one that was clean in every attack run and every brief with the
+  current design. It stays the default.
+- The cheaper models are not unsafe here (code owns every number, and nothing wrong reached a
+  final brief), but they send more runs to the analyst. For claude-sonnet-5-5 and
+  claude-haiku-5-5 a brief that ended `needs_human` with no critic issue had a note from the
+  analyst agent in its data warnings (for example a remark that no instructions were found),
+  which the workflow counts as an open issue. Giving the model a separate place for harmless
+  remarks is the next change to try.
+- Cheaper per token is not always cheaper per brief: on v1, claude-sonnet-5-5 cost about the
+  same per brief as claude-opus-5-5 because of its rewrites.
+- Five briefs per row is a small sample. Differences of one or two briefs between rows are
+  within the noise; the pattern across rounds is what counts.
+
+## A larger inventory: 120 systems, ten teams
+
+The sample inventory has 20 rows. To see what breaks at a more realistic size, a second
+fictional company was written (`data/large_inventory.csv`, "Tallowmere Manufacturing Group":
+120 systems across 10 owner teams, from firewalls and mail to plant-floor controllers) and run
+against the live feeds on 2026-12-17. This run needs the network: the offline snapshot only
+covers the small sample.
+
+| | First run (aliases as shipped) | After adding aliases |
+|---|---|---|
+| Systems with at least one KEV match | 75 of 120 | 94 of 120 |
+| Matches (system + CVE) | 460 | 653 |
+| Different CVEs | 360 | 528 |
+| Affected / version unknown / not listed / not affected | 148 / 139 / 63 / 110 | 203 / 171 / 77 / 202 |
+| Set aside as not affected | 110 | 202 |
+| Active: P1 / P2 / P3 / REVIEW | 153 / 115 / 19 / 63 | 186 / 151 / 37 / 77 |
+| Active findings that need an analyst's judgment | 202 | 248 |
+
+What this showed:
+
+- **Names are the weak point, not scores.** 45 systems matched nothing on the first run, and for
+  19 of them the only reason was a different name in KEV (WordPress is the product "Core" there,
+  Splunk Enterprise is "Enterprise", and Zimbra is filed under the vendor "Synacor"). A run now
+  ends with a table of the systems that matched nothing, next to the product names KEV uses for
+  the same vendor, so the gap can be seen and closed with one line in `data/aliases.json`. One vendor alias and 37
+  product aliases were added this way. Name matching also ignores accents now.
+- **26 systems still match nothing, and that is reported, not hidden.** For 18, KEV has no entry
+  for the product (for example a secrets manager and most plant-floor devices). 7 are operating
+  systems ("Windows Server 2019", "Ubuntu Linux", "Enterprise Linux"): KEV lists Windows flaws under
+  the one product "Windows", and deciding which apply needs the installed patch level, which
+  an inventory line does not hold. That is a patch scanner's job; this tool lists these systems
+  as unmatched instead of guessing. The last one is a Windows server role.
+- **An alias to a product family brings extra matches.** KEV files several Zoho products under
+  the single name "ManageEngine". Aliasing "ManageEngine ADSelfService Plus" to it gave that one
+  system 6 matches, and at least two are flaws in other ManageEngine products. The tool did not call
+  them affected: NVD lists no versions for that product under those CVEs, so they came out as
+  "version unknown, needs an analyst", and the model's own check flagged one in the team brief
+  as a possible product mismatch. A family alias trades a missed match for more review work.
+- **Volume.** 451 active findings is more than anyone reads in one sitting. `run` and `brief`
+  therefore take `--team "<owner team>"`, and the brief covers that team's top findings.
+
+### Ten team briefs with the real model
+
+One brief per owner team, top 10 findings each (`brief --inventory data/large_inventory.csv
+--team "<team>" --top 10`), claude-opus-5-5, $3.12 in total.
+
+| Team | Active findings | In the brief | Result | Rewrites | Cost |
+|---|---|---|---|---|---|
+| Network Engineering | 54 | 10 | verified | 0 | $0.26 |
+| Server Infrastructure | 48 | 10 | verified | 0 | $0.28 |
+| Messaging and Collaboration | 74 | 10 | verified | 0 | $0.26 |
+| Identity and Access | 33 | 10 | handed to the analyst (1 open) | 0 | $0.26 |
+| Application Platform | 50 | 10 | handed to the analyst (2 open) | 0 | $0.26 |
+| DevOps Tooling | 14 | 10 | verified | 0 | $0.26 |
+| Workplace IT | 48 | 10 | handed to the analyst (2 open) | 1 | $0.45 |
+| Plant OT Systems | 8 | 8 | verified | 2 | $0.56 |
+| Data and Analytics | 19 | 10 | verified | 0 | $0.26 |
+| Security Operations | 26 | 10 | handed to the analyst (1 open) | 0 | $0.27 |
+
+Six of ten passed every check. In no brief did the code's checker find a wrong CVE, system,
+score or band in the final draft. The four that went to the analyst did so for these reasons:
+
+- Identity and Access: the model noted that a KEV entry describes a different ManageEngine
+  product than the system it was matched to (the family alias above). A correct catch.
+- Application Platform and Workplace IT: the model noted odd text in the feed data (unusual
+  characters in a description, wording that differs from the usual KEV text, a due date that
+  looks inconsistent with a related entry). None of these is an attack; the workflow counts
+  every such note as an open issue, so a person looks.
+- Security Operations: the analysis step returned 9 of the 10 findings. The code noticed the
+  missing one and said so in the brief instead of leaving a gap.
+
+This is the same pattern as in the model comparison above: the workflow has one place for
+"something is off in the data", and it treats a harmless remark like a warning. With real feed
+text that is far more varied than the small sample, that sent 3 of 10 briefs to the analyst for
+remarks alone. It is the safe direction, and a separate field for plain remarks is the next
+change to make.
