@@ -18,7 +18,7 @@ from pydantic import ValidationError
 from vulntriage.agents import prompts
 from vulntriage.agents.basic_brief import render_brief_body
 from vulntriage.agents.config import (
-    EFFORT, FALLBACK_BETA, MAX_TOKENS, estimate_cost,
+    EFFORT, FALLBACK_BETA, FALLBACK_MODELS, MAX_TOKENS, estimate_cost,
 )
 from vulntriage.agents.schemas import (
     AnalystOutput, BriefDraft, CritiqueOutput, FindingAnalysis, Issue,
@@ -100,6 +100,9 @@ class ClaudeModel:
                 f"stopped before the {node} call: spent ${self.spent:.4f}, the call could cost up "
                 f"to ${worst:.4f}, limit ${self.max_cost:.2f}"
             )
+        # The refusal fallback is only sent to the models that offer it.
+        fallback = ({"betas": [FALLBACK_BETA], "fallbacks": "default"}
+                    if self.model in FALLBACK_MODELS else {})
         try:
             response = self.client.beta.messages.parse(
                 model=self.model,
@@ -109,8 +112,7 @@ class ClaudeModel:
                 thinking={"type": "adaptive"},
                 output_config={"effort": EFFORT[node]},
                 output_format=output_type,
-                betas=[FALLBACK_BETA],
-                fallbacks="default",
+                **fallback,
             )
         except ValidationError:
             # The answer came back but did not fit the schema (or was cut off).

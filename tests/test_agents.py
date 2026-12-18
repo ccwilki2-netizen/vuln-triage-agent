@@ -346,6 +346,14 @@ def test_model_has_no_tools_and_uses_fallbacks(tmp_path):
         assert "effort" in request["output_config"]
 
 
+def test_fallback_is_only_sent_to_models_that_offer_it(tmp_path):
+    """The small model has no server-side refusal fallback, so the option must be left out."""
+    client = StubClient()
+    run_with(ClaudeModel(client, "claude-haiku-5-5", max_cost=1.0), tmp_path)
+    assert client.requests and all("fallbacks" not in r and "betas" not in r for r in client.requests)
+    assert all(r["thinking"] == {"type": "adaptive"} for r in client.requests)
+
+
 def test_analyst_refusal_is_recorded_and_the_run_carries_on(tmp_path):
     client = StubClient(refuse={"analyst"})
     state = run_with(ClaudeModel(client, "claude-opus-5-5", max_cost=1.0), tmp_path)

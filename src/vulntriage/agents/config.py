@@ -15,7 +15,10 @@ MAX_TOKENS = {"analyst": 12000, "writer": 12000, "critic": 8000}
 
 # Server-side refusal fallback: if the model declines, the API itself retries on
 # the fallback model it recommends for that refusal category. One try, no loops.
+# Only these models offer it; for any other model the request is sent without it,
+# and a refusal simply comes back as a refusal (which the code already handles).
 FALLBACK_BETA = "server-side-fallback-2026-07-01"
+FALLBACK_MODELS = ("claude-opus-5-5", "claude-sonnet-5-5")
 
 # Dollars per million tokens: (input, output). Used only to ESTIMATE cost.
 PRICES = {
@@ -23,6 +26,7 @@ PRICES = {
     "claude-opus-5": (5.00, 25.00),
     "claude-opus-4-8": (5.00, 25.00),
     "claude-sonnet-5-5": (2.00, 10.00),
+    "claude-haiku-5-5": (0.10, 0.50),  # for prompts up to 100K tokens, which ours always are
 }
 UNKNOWN_MODEL_PRICE = (10.00, 50.00)  # unknown model: assume an expensive one
 
