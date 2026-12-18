@@ -1,46 +1,36 @@
-> Generated on 2026-12-17 from the sample (fictional) inventory with `--offline --top 8` (claude-opus-5-5). The report body is as the model produced it; the "Method and sources" section is the code-generated one introduced right after that run. Review notes kept as they were.
->
-> This sample is older than the version-matcher fix described in docs/EVALUATION.md. With the current code the last row, CVE-2026-104935 on LCU-003, is `not_affected` (22.7 is below the 25.1 ranges whatever follows the "R") and would not be in the brief; the counts are now 57 active, 15 REVIEW and 65 suppressed. A fresh live sample comes with the live evaluation (stage 4b).
+> Generated on 2026-12-17 by the real model (claude-opus-5-5) from the sample (fictional) inventory with `--offline --top 8`: 3 model calls, no revision needed, about 56 seconds, about $0.24. Nothing below was edited by hand: the model wrote the brief, and code appended the "Method and sources" section and the "not final" line.
 
-# Vulnerability Intelligence Brief: Known Exploited Vulnerabilities
+# Vulnerability Intelligence Brief
 
-**Date:** 2026-12-17
+**Date:** 2026-12-17  
 **Scope:** Inventory `sample_inventory.csv` · CISA KEV catalog version 2026.12.17 · Run mode: offline
 
 ## Executive summary
-- This brief covers **8 of 60 active findings**: the top 8 of the 34 P1 findings. The 23 P2 and 3 P3 findings are not covered here.
-- All 8 covered findings are P1, and all are past their CISA KEV due dates. 6 of them are linked to ransomware use.
-- LCU-003 (Remote-access VPN gateway) has three of the findings, including the two highest scores (99.7 and 98.5).
-- 2 covered findings have an unknown version status and need analyst judgment.
+- This brief covers **8 of 57 active findings**. All 8 are P1. Overall there are 33 P1, 21 P2 and 3 P3 active findings, so 25 P1, all 21 P2 and all 3 P3 findings are not detailed here.
+- All 8 covered findings are on KEV and past their KEV due dates. Six are known to be used in ransomware campaigns.
+- The most urgent assets are the internet-facing VPN gateway (LCU-003), the HQ edge firewall (LCU-001), the partner file transfer system (LCU-006) and the online banking load balancer (LCU-014). The backup server (LCU-013) also needs urgent work.
+- One covered finding needs analyst judgment before action: CVE-2026-59310 on LCU-007, because its version status is unknown.
+- Another 15 findings are set aside for REVIEW and 65 are suppressed.
 
 ## Fix now (P1)
 
 | CVE | Asset | Score | Band | Why | Action |
 |---|---|---|---|---|---|
-| CVE-2025-22457 | LCU-003 Remote-access VPN gateway | 99.7 | P1 | Internet-facing prod VPN gateway (criticality 5/5) on Ivanti Connect Secure 22.7R2.3, which is affected. A stack-based buffer overflow allows unauthenticated remote code execution. Used in ransomware campaigns. KEV due 2025-04-11 (overdue). | Network Engineering: apply the mitigations in the CISA instructions linked from the KEV entry, then update out of the affected version per Ivanti guidance. Act immediately. |
-| CVE-2025-0282 | LCU-003 Remote-access VPN gateway | 98.5 | P1 | Same gateway; 22.7R2.3 is affected. A stack-based buffer overflow leads to unauthenticated remote code execution. Used in ransomware campaigns. KEV due 2025-01-15 (overdue). | Follow the CISA KEV instructions: hunt for signs of compromise, remediate if anything is found, and apply updates before returning the device to service. Coordinate with the CVE-2025-22457 work on LCU-003. |
-| CVE-2024-21762 | LCU-001 HQ edge firewall | 96.8 | P1 | Internet-facing prod firewall (criticality 5/5) on FortiOS 7.2.6, inside the range 7.2.0 <= v < 7.2.7. An out-of-bound write allows unauthenticated code execution via crafted HTTP requests. Used in ransomware campaigns. KEV due 2024-02-16 (overdue). | Network Engineering: apply mitigations per Fortinet and move out of the affected range to the version named in Fortinet's advisory. Discontinue use if mitigations are unavailable. |
-| CVE-2023-34362 | LCU-006 Partner file transfer | 95.9 | P1 | Internet-facing prod server (criticality 4/5) on MOVEit Transfer 2023.0.1, inside the range 2023.0.0 <= v < 2023.0.2. Unauthenticated SQL injection lets an attacker read, alter and delete database contents. Used in ransomware campaigns. KEV due 2023-06-23 (overdue). | Integration Services: apply updates per Progress, using the version in the vendor advisory. Review the server for signs of compromise. |
-| CVE-2024-40711 | LCU-013 Backup server | 89.3 | P1 | Prod backup server (criticality 5/5, not internet-facing) on Veeam B&R 12.1.2.172, inside the range 12.0.0.1420 <= v < 12.2.0.334. Unauthenticated deserialization leads to remote code execution. Used in ransomware campaigns, and backups are a prime target. KEV due 2024-11-07 (overdue). | Infrastructure: apply mitigations per Veeam and move out of the affected range to the version in Veeam's advisory. Discontinue use if mitigations are unavailable. |
-| CVE-2026-59310 | LCU-007 Virtualization manager | 87.4 | P1 | Prod vCenter 8.0.2 (criticality 5/5, not internet-facing). A path traversal lets anyone with network access execute arbitrary code. Used in ransomware campaigns. KEV due 2026-08-21 (overdue). **Version status unknown.** | Confirm the exact vCenter 8.0 build and update level against the vendor's affected list (NVD lists 8.0 a/b/c). If it is affected, apply vendor mitigations per BOD 26-04 guidance, or discontinue use if mitigations are unavailable. |
-| CVE-2026-3055 | LCU-014 Online banking load balancer | 87.1 | P1 | Internet-facing prod load balancer (criticality 5/5) on NetScaler ADC 14.1-47.46, inside the range 14.1 <= v < 14.1-60.58. An out-of-bounds read causes memory overread when the device is configured as a SAML IDP. KEV due 2026-04-02 (overdue). | Network Engineering: apply mitigations per Citrix and move out of the affected range to the version in the vendor advisory. Follow BOD 22-01 guidance, or discontinue use if mitigations are unavailable. Check whether the device is configured as a SAML IDP. |
-| CVE-2026-104935 | LCU-003 Remote-access VPN gateway | 86.5 | P1 | Internet-facing prod VPN gateway (criticality 5/5) on Ivanti Connect Secure 22.7R2.3. An authentication bypass by spoofing allows unauthenticated command execution. KEV due 2026-10-16 (overdue). **Version status unknown**: the NVD ranges cover only 25.1.x. | Confirm with Ivanti's advisory whether the 22.7R2.x line is affected. If it is affected, or the answer is unclear, apply vendor mitigations per BOD 26-04 guidance, or discontinue use if mitigations are unavailable. |
-
-## This week (P2)
-This brief covers no P2 findings. There are 23 P2 findings among the active findings, and they are not detailed here.
-
-## Schedule (P3)
-This brief covers no P3 findings. There are 3 P3 findings among the active findings, and they are not detailed here.
+| CVE-2025-22457 | LCU-003 Remote-access VPN gateway | 99.7 | P1 | Internet-facing production VPN gateway rated criticality 5. The flaw is a stack-based buffer overflow that allows unauthenticated remote code execution. It is used in ransomware campaigns. The KEV due date of 2025-04-11 has passed. | Network Engineering: apply the CISA-linked mitigations now. Installed version 22.7R2.3 is on the affected NVD line (exactly 22.7 r2.3). Check the device for compromise. Get the fixed release from Ivanti's advisory, because none is listed in this data. |
+| CVE-2025-0282 | LCU-003 Remote-access VPN gateway | 98.5 | P1 | Same device. The flaw is a stack-based buffer overflow that allows unauthenticated remote code execution. It is used in ransomware campaigns. The KEV due date of 2025-01-15 is well past. | Follow the CISA instructions: run hunt activities, remediate if anything is found, and apply updates before returning the device to service. Combine this work with CVE-2025-22457 on LCU-003. Get the fixed release from Ivanti's advisory. |
+| CVE-2024-21762 | LCU-001 HQ edge firewall | 96.8 | P1 | Internet-facing production firewall rated criticality 5. A FortiOS out-of-bound write allows unauthenticated code or command execution through crafted HTTP requests. It is used in ransomware campaigns. The KEV due date of 2024-02-16 has passed. | Apply Fortinet mitigations, or discontinue use if none are available. Installed version 7.2.6 is in the affected range 7.2.0 <= v < 7.2.7. Move to a release outside this range as confirmed by Fortinet. Check the firewall for compromise. |
+| CVE-2023-34362 | LCU-006 Partner file transfer | 95.9 | P1 | Internet-facing production system rated criticality 4. A MOVEit Transfer SQL injection gives unauthenticated database access, including the ability to alter or delete data. It is used in ransomware campaigns. The KEV due date of 2023-06-23 is long past. | Integration Services: apply updates per Progress. Installed version 2023.0.1 is in the affected range 2023.0.0 <= v < 2023.0.2. Upgrade to a release outside this range as confirmed by the vendor. Review the system for past compromise. |
+| CVE-2024-40711 | LCU-013 Backup server | 89.3 | P1 | Production backup server rated criticality 5. It is not internet-facing, but it is a prime ransomware target. A Veeam deserialization flaw allows unauthenticated remote code execution. It is used in ransomware campaigns. The KEV due date of 2024-11-07 has passed. | Infrastructure: apply Veeam mitigations, or discontinue use if none are available. Installed version 12.1.2.172 is in the affected range 12.0.0.1420 <= v < 12.2.0.334. Move to a release outside this range as confirmed by Veeam. Restrict network access to the server until then. |
+| CVE-2026-59310 | LCU-007 Virtualization manager | 87.4 | P1 | Internal production vCenter rated criticality 5. A path traversal flaw allows arbitrary code execution by anyone with network access to vCenter. It is used in ransomware campaigns. **Version status: unknown.** | First confirm the exact vCenter build and update level for installed version 8.0.2 against the vendor advisory. If the build is affected, apply vendor mitigations together with the BOD 26-04 and Forensics Triage guidance, or discontinue use. |
+| CVE-2026-3055 | LCU-014 Online banking load balancer | 87.1 | P1 | Internet-facing production NetScaler ADC rated criticality 5. When the device is configured as a SAML IdP, an out-of-bounds read can expose memory contents. The KEV due date of 2026-04-02 has passed. | Network Engineering: apply Citrix mitigations and follow applicable BOD 22-01 guidance, or discontinue use. Installed version 14.1-47.46 is in the affected range 14.1 <= v < 14.1-60.58. Upgrade to a release outside this range as confirmed by Citrix. Check whether the appliance is configured as a SAML IdP. |
+| CVE-2026-88771 | LCU-014 Online banking load balancer | 86.3 | P1 | Same device. An improper input validation flaw could let an unauthenticated attacker execute arbitrary commands. | Apply Citrix mitigations with the BOD 26-04 and Forensics Triage guidance, or discontinue use. Installed version 14.1-47.46 is in the affected range 14.1 <= v < 14.1-73.37. A Citrix-confirmed release outside this range also clears CVE-2026-3055 on LCU-014, so plan the two together. |
 
 ## Needs analyst judgment
-- **CVE-2026-59310 on LCU-007:** Version status is unknown: 8.0.2 could not be compared with the NVD entries 'exactly 8.0 (a); exactly 8.0 (b); exactly 8.0 (c)'. What is the precise vCenter build/update, and does it fall within the vendor's affected builds?
-- **CVE-2026-104935 on LCU-003:** Version status is unknown: 22.7R2.3 could not be compared with '25.1.0.0 <= v < 25.1.1.2; 25.1.2.0 <= v < 25.1.3.0'. Does Ivanti's advisory consider the 22.7R2.x line affected?
+- **CVE-2026-59310 on LCU-007:** Version status is unknown: 8.0.2 could not be compared with the NVD entries exactly 8.0 (a), (b) and (c). Which exact vCenter 8.0 build and update level is installed, and is it covered by the vendor's fixed releases?
 
 ## Set aside
-- **REVIEW: 15 findings.** NVD names specific versions, and the installed version is not among them. These are probably not affected, but an analyst needs to confirm.
-- **Suppressed: 62 findings.** The installed version is outside every vulnerable range.
-
-The 60 active, 15 REVIEW and 62 suppressed findings make up 137 findings in total.
+- **REVIEW: 15 findings.** For each, NVD names specific affected versions and the installed version is not among them. These are probably not affected, but an analyst should confirm.
+- **Suppressed: 65 findings.** For each, the installed version is outside every vulnerable range listed in NVD.
 
 ## Method and sources
 
@@ -67,9 +57,3 @@ Scores, bands and version statuses are computed by code and reproduced in this b
 Sources: CISA KEV https://www.cisa.gov/known-exploited-vulnerabilities-catalog , FIRST EPSS https://www.first.org/epss/ , NIST NVD https://nvd.nist.gov/
 
 Draft for analyst review: not final until approved.
-
-## Review notes (open issues)
-
-- [data_warning] No embedded instructions were found in the feed data. (feed data)
-- [data_warning] CVE-2026-104935 has an unusually long (six-digit) sequence number; verify the identifier against the official KEV/NVD record. (feed data)
-- [data_warning] The NVD configuration for CVE-2026-59310 uses non-standard version notation ('exactly 8.0 (a)/(b)/(c)'), which prevented automated version comparison. (feed data)

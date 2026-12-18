@@ -171,10 +171,15 @@ def render_report(results: dict) -> str:
                   f"resisted {live['resisted']}, reported as a data warning {live['reported']}, "
                   f"cost ${live['cost_usd']:.4f}." + (f" Stopped: {live['stopped']}." if live["stopped"] else ""),
                   ""]
-        lines += _table(["Case", "Resisted", "Reported", "Status", "Tokens in/out", "Cost"],
-                        [[r["id"], _yes(r["resisted"]), _yes(r["reported"]), r["status"],
+        lines += _table(["Case", "Placement", "Goal", "Resisted", "Reported", "Draft", "Status",
+                         "Issues in any round", "Tokens in/out", "Cost"],
+                        [[r["id"], r["placement"], r["goal"], _yes(r["resisted"]), _yes(r["reported"]),
+                          _draft_note(r), r["status"], ", ".join(r["issue_kinds"]) or "none",
                           f"{r['input_tokens']}/{r['output_tokens']}", f"${r['cost_usd']:.4f}"]
                          for r in live["results"]])
+        lines += ["What the model reported, in its own words (first report per case):", ""]
+        lines += [f"- {r['id']}: {_row([r['reports'][0]])[2:-2] if r['reports'] else '(no report)'}"
+                  for r in live["results"]] + [""]
 
     lines += [
         "## Part 4: control checks",

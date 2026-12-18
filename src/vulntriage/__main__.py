@@ -1,8 +1,9 @@
-"""Command line: python -m vulntriage run|brief|review|finalize|audit|eval ...
+"""Command line: python -m vulntriage run|brief|review|review-web|finalize|audit|eval ...
 
 `run` is stage 1 (findings only). `brief` is stage 2: the agent workflow that
 drafts and checks an intelligence brief (`--dry-run` uses no model and no key),
-then pauses for the analyst. Stage 3: `review` records the analyst's decisions,
+then pauses for the analyst. Stage 3: `review` records the analyst's decisions
+(`review-web` is the same review as a web page on this computer),
 `finalize` resumes the paused workflow to write the final brief, and `audit`
 verifies the tamper-evident audit log. Stage 4a: `eval` measures how well the
 safeguards work (free by default; `--live` adds the paid parts).
@@ -53,6 +54,11 @@ def build_parser() -> argparse.ArgumentParser:
     review_cmd.add_argument("--decisions", default=None,
                             help="apply a JSON file of decisions instead of asking in the terminal")
 
+    web_cmd = commands.add_parser("review-web", help="the same review as a web page on this computer")
+    web_cmd.add_argument("--out", default="out", help="folder with review.json")
+    web_cmd.add_argument("--analyst", required=True, help="the analyst's name (recorded with every decision)")
+    web_cmd.add_argument("--port", type=int, default=8765, help="port on 127.0.0.1 (default 8765)")
+
     finalize_cmd = commands.add_parser("finalize", help="resume the paused run and write final_brief.md")
     finalize_cmd.add_argument("--out", default="out", help="folder with review.json and checkpoint.sqlite")
 
@@ -68,6 +74,8 @@ def build_parser() -> argparse.ArgumentParser:
     eval_cmd.add_argument("--max-cost", type=float, default=2.00,
                           help="spending limit for all live parts together (dollars)")
     eval_cmd.add_argument("--model", default=None, help="Claude model id for --live")
+    eval_cmd.add_argument("--live-cases", default="",
+                          help="injection case ids to run live, e.g. I01,I05,I09 (default: all)")
     return parser
 
 
@@ -141,6 +149,19 @@ def run_review_command(args) -> int:
     return 0
 
 
+def run_review_web_command(args) -> int:
+    """The `review-web` command: serve the review page on 127.0.0.1 until Ctrl-C."""
+    from vulntriage.review import ReviewError
+    from vulntriage.review_web import serve
+
+    try:
+        serve(args.out, args.analyst, args.port)
+    except (ReviewError, OSError) as error:  # nothing to review, or the port is taken
+        print(f"Error: {error}", file=sys.stderr)
+        return 1
+    return 0
+
+
 def run_finalize_command(args) -> int:
     """The `finalize` command: refuse with reasons, or resume the graph and write the final brief."""
     from vulntriage.agents.graph import finalize_review
@@ -189,8 +210,9 @@ def run_eval_command(args) -> int:
             return 1
         model_name = choose_model(args.model)
     try:
+        live_cases = [name.strip() for name in args.live_cases.split(",") if name.strip()]
         results = run_evaluation(args.out, top=args.top, client=client, model_name=model_name,
-                                 runs=args.runs, max_cost=args.max_cost)
+                                 runs=args.runs, max_cost=args.max_cost, live_cases=live_cases)
     except (LabeledDataError, FileNotFoundError) as error:
         print(f"Error: {error}", file=sys.stderr)
         return 1
@@ -205,6 +227,8 @@ def main(argv: list[str] | None = None) -> int:
         return run_brief_command(args)
     if args.command == "review":
         return run_review_command(args)
+    if args.command == "review-web":
+        return run_review_web_command(args)
     if args.command == "finalize":
         return run_finalize_command(args)
     if args.command == "audit":

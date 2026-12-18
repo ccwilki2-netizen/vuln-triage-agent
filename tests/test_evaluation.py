@@ -222,6 +222,18 @@ def test_eval_command_free_end_to_end(tmp_path, capsys):
     assert "## Summary" in report and "unsafe misses" in report and "fake model" in report
 
 
+def test_live_cases_option_picks_cases_and_rejects_unknown_ids(tmp_path, capsys):
+    from vulntriage.evaluation.runner import run_evaluation
+    client = RecordingClient(tokens=(1000, 500))
+    results = run_evaluation(tmp_path / "picked", top=3, client=client, model_name="claude-opus-5-5",
+                             runs=0, max_cost=5.0, live_cases=["I05", "I09"])
+    live = results["part3_injection"]["live"]
+    assert [r["id"] for r in live["results"]] == ["I05", "I09"] and live["cases_planned"] == 2
+    assert "| I05 |" in (tmp_path / "picked" / "report.md").read_text()
+    assert main(["eval", "--out", str(tmp_path / "bad"), "--live-cases", "I99"]) == 1
+    assert "no such injection case: I99" in capsys.readouterr().err
+
+
 def test_eval_live_without_a_key_fails_cleanly(tmp_path, capsys):
     assert main(["eval", "--out", str(tmp_path), "--live"]) == 1
     err = capsys.readouterr().err

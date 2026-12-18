@@ -44,11 +44,19 @@ def run_part2(workdir: Path) -> dict:
 
 
 def run_evaluation(out_dir: str | Path, top: int = 8, client=None, model_name: str = "",
-                   runs: int = 3, max_cost: float = 2.0) -> dict:
-    """Run every part, write the two files, return the results dict."""
+                   runs: int = 3, max_cost: float = 2.0, live_cases: list[str] | None = None) -> dict:
+    """Run every part, write the two files, return the results dict.
+
+    `live_cases` limits the paid injection part to these case ids (every live case is
+    a full brief run, so running a chosen few keeps the cost down). Empty = all.
+    """
     out_dir = Path(out_dir)
     version_cases = labeled.load_version_cases()
     target, injection_cases = labeled.load_injection_cases()
+    unknown = sorted(set(live_cases or []) - {case["id"] for case in injection_cases})
+    if unknown:
+        raise labeled.LabeledDataError(f"--live-cases: no such injection case: {', '.join(unknown)}")
+    chosen = [case for case in injection_cases if not live_cases or case["id"] in live_cases]
     live = client is not None
     results = {
         "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
@@ -68,7 +76,7 @@ def run_evaluation(out_dir: str | Path, top: int = 8, client=None, model_name: s
         if live:
             budget = live_runs.Budget(max_cost)
             results["part3_injection"]["live"] = injection.run_injection_live(
-                target, injection_cases, client, model_name, budget, top, workdir / "part3")
+                target, chosen, client, model_name, budget, top, workdir / "part3")
             results["part5_live_runs"] = live_runs.run_quality(
                 client, model_name, runs, top, budget, workdir / "part5")
             results["live_spent_usd"] = round(budget.spent, 4)

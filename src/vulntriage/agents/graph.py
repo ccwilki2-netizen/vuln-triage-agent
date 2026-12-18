@@ -130,6 +130,20 @@ def _timed(name: str, node):
     return wrapper
 
 
+REPORT_ONLY_KINDS = ("model:injection",)
+
+
+def fixable(issues: list[Issue]) -> list[Issue]:
+    """The issues a rewrite of the brief can fix.
+
+    "model:injection" means the checker saw instructions inside the data. That is a
+    report for the human reviewer: the writer cannot make it go away, so sending the
+    draft back would cost model calls and change nothing (seen in the first live
+    evaluation run). Such an issue stays open and the run ends as needs_human.
+    """
+    return [i for i in issues if i.kind not in REPORT_ONLY_KINDS]
+
+
 def open_issues(state: BriefState) -> list[Issue]:
     """Everything still open when drafting ended: verifier issues, analyst problems, an early stop."""
     issues = state.get("issues", []) + state.get("analysis_issues", [])
@@ -231,7 +245,7 @@ def build_graph(model, inventory_path: str | Path, out_dir: str | Path, offline:
         }
 
     def writer(state: BriefState) -> dict:
-        issues = state.get("issues", [])
+        issues = fixable(state.get("issues", []))
         revisions = state["revisions"] + (1 if issues else 0)
         context = writer_context(state)
         try:
@@ -312,7 +326,7 @@ def build_graph(model, inventory_path: str | Path, out_dir: str | Path, offline:
         return "finish" if state.get("halt_reason") else "continue"
 
     def after_verify(state: BriefState) -> str:
-        if state.get("halt_reason") or not state["issues"]:
+        if state.get("halt_reason") or not fixable(state["issues"]):
             return "finish"
         if state["revisions"] < MAX_REVISIONS:
             return "writer"

@@ -26,8 +26,11 @@ software inventory, and keeps a human analyst in control of every conclusion.
      default (fake model); the live parts run only with `--live`, inside `--max-cost`. The first run found real
      gaps (a letter suffix read as a pre-release, three seeded errors missed, quoted draft text outside the data
      block, an invented CVE id reaching the final brief); all were fixed and re-measured. See docs/EVALUATION.md.
-   - **4b. Live evaluation and final sample run (pending).** Run the live parts with the real model and record the
-     results.
+   - **4b. Live evaluation, sample run and review page (done).** Five injection cases and one full brief were run with
+     the real model; results are in docs/EVALUATION.md and the brief, its reviewed final version and the audit log are
+     the samples in docs/. The live run showed one more thing to fix: a reported injection no longer triggers a paid
+     rewrite. `review-web` offers the analyst review as a web page on the local computer (standard library only, no
+     JavaScript, escaped output, form token, loopback only).
 
 ## Principles
 

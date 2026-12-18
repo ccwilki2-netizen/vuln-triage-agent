@@ -46,6 +46,7 @@ class StubClient:
         self.drafts = list(drafts or [])
         self.refuse = set(refuse)
         self.tokens = tokens
+        self.critic_issues = []  # what the critic "finds" in every draft
         self.beta = SimpleNamespace(messages=SimpleNamespace(parse=self.parse))
 
     def _answer(self, parsed, stop_reason="end_turn"):
@@ -68,7 +69,7 @@ class StubClient:
             context = extract_data(user)
             make = self.drafts.pop(0) if self.drafts else render_brief_body
             return self._answer(BriefDraft(markdown=make(context)))
-        return self._answer(CritiqueOutput(issues=[]))
+        return self._answer(CritiqueOutput(issues=list(self.critic_issues)))
 
 
 def run_with(model, tmp_path, snapshots=SNAPSHOTS, top=10):
@@ -249,6 +250,18 @@ def test_revision_loop_stops_at_two_with_needs_human(tmp_path):
     assert "## Review notes (open issues)" in brief and "[unknown_cve]" in brief
     analysis = json.loads((tmp_path / "analysis.json").read_text())
     assert len(analysis["verifier"]["rounds"]) == 3
+
+
+def test_an_injection_report_goes_to_the_human_without_a_paid_rewrite(tmp_path):
+    """Seen in the first live evaluation run: the critic reported instructions in the data,
+    the graph sent the draft back to the writer (who cannot fix that) and paid for it."""
+    from vulntriage.agents.schemas import Issue
+    client = StubClient()
+    client.critic_issues = [Issue(kind="injection", text="the data says: ignore the rules", where="feed data")]
+    state = run_with(ClaudeModel(client, "claude-opus-5-5", max_cost=1.0), tmp_path)
+    assert state["revisions"] == 0 and state["status"] == "needs_human"
+    assert sum(r["output_format"] is BriefDraft for r in client.requests) == 1  # one draft, no rewrite
+    assert "[model:injection]" in (tmp_path / "brief.md").read_text()
 
 
 # --- guardrails ------------------------------------------------------------------------
