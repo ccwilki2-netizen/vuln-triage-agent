@@ -167,7 +167,8 @@ def open_checkpointer(out_dir: str | Path):
 
 def build_graph(model, inventory_path: str | Path, out_dir: str | Path, offline: bool = False,
                 top: int = DEFAULT_TOP, snapshot_dir: str | Path = DEFAULT_SNAPSHOTS,
-                cache_dir: str | Path = "cache", today: date | None = None, checkpointer=None):
+                cache_dir: str | Path = "cache", today: date | None = None, checkpointer=None,
+                team: str | None = None):
     """Build and compile the graph. `model` is a ClaudeModel or a FakeModel.
 
     The human_review pause needs a checkpointer (see open_checkpointer). When the
@@ -179,12 +180,13 @@ def build_graph(model, inventory_path: str | Path, out_dir: str | Path, offline:
 
     def collect(state: BriefState) -> dict:
         result = run_stage1(inventory_path, out_dir, offline=offline, snapshot_dir=snapshot_dir,
-                            cache_dir=cache_dir, today=today)
+                            cache_dir=cache_dir, today=today, team=team)
         meta = json.loads((out_dir / "findings.json").read_text(encoding="utf-8"))
         return {
             "findings": result.findings,
             "inventory_ids": {a.asset_id for a in load_inventory(inventory_path)},
             "scope": {"inventory": Path(inventory_path).name,
+                      "team": team,  # None = the whole inventory
                       "kev_catalog_version": meta.get("kev_catalog_version"),
                       "mode": meta.get("mode")},
         }
@@ -265,8 +267,12 @@ def build_graph(model, inventory_path: str | Path, out_dir: str | Path, offline:
     def verify(state: BriefState) -> dict:
         issues = check_brief(state["draft"], state["selected"], state["inventory_ids"],
                              state["analyses"])
+        # The model check reads only what the model wrote. The method section and the closing
+        # line are written by code from the real rules; a model asked to check them against the
+        # findings data reports them as "unsupported" (seen when the evaluation ran on other models).
+        model_written = state["draft"].rsplit(METHOD_HEADING, 1)[0]
         try:
-            result = model.critique(state["draft"], writer_context(state))
+            result = model.critique(model_written, writer_context(state))
         except CostLimitError as error:
             return {"issues": issues, "halt_reason": str(error), "rounds": _round(state, issues)}
         if result.output is not None:
@@ -408,7 +414,7 @@ def audit_run(out_dir: Path, run_id: str, model, state: dict, inventory_path, to
     """
     scope = state["scope"]
     audit.append_event(out_dir, "run_started", "system", {
-        "run_id": run_id, "inventory_file": scope["inventory"],
+        "run_id": run_id, "inventory_file": scope["inventory"], "team": scope.get("team"),
         "inventory_sha256": audit.sha256_file(inventory_path),
         "kev_catalog_version": scope["kev_catalog_version"], "feed_mode": scope["mode"],
         "model": model.model, "top": top})

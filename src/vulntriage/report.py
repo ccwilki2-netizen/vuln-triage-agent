@@ -68,6 +68,19 @@ def write_markdown(findings: list[Finding], path: Path, meta: dict) -> None:
     lines += ["", f"## Needs analyst judgment ({len(flagged)})", ""]
     for f in flagged:
         lines.append(f"- {f.kev.cve_id} on {f.asset.asset_id}: {_cell(f.judgment_reason)}")
+
+    unmatched = meta.get("assets_without_kev_match", [])
+    lines += ["", f"## Assets with no KEV match ({len(unmatched)})", "",
+              "Name matching is exact. If KEV has the product under another name (last column), add an "
+              "alias in `data/aliases.json` and run again. An empty last column means KEV has nothing "
+              "for that vendor.", ""]
+    if unmatched:
+        lines += ["| Asset | Vendor | Product | KEV product names for this vendor |", "|---|---|---|---|"]
+    for a in unmatched:
+        names = a["kev_products_for_vendor"]
+        shown = "; ".join(names[:6]) + (f" (+{len(names) - 6} more)" if len(names) > 6 else "")
+        lines.append("| " + " | ".join(_cell(v) for v in [
+            f"{a['asset_id']} {a['asset_name']}", a["vendor"], a["product"], shown]) + " |")
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
@@ -82,7 +95,8 @@ def summary_lines(findings: list[Finding], assets: list[Asset], meta: dict, out_
     return [
         f"Vuln Triage Agent stage 1 ({meta['mode']} run, KEV catalog {meta['kev_catalog_version']})",
         f"Assets in inventory:        {len(assets)}",
-        f"Assets with KEV matches:    {len(matched_assets)}",
+        f"Assets with KEV matches:    {len(matched_assets)} (no match: {len(assets) - len(matched_assets)}, "
+        "listed at the end of findings.md)",
         f"KEV matches (asset x CVE):  {len(findings)} ({len({f.kev.cve_id for f in findings})} unique CVEs)",
         f"Version status:             affected {status['affected']}, unknown {status['unknown']}, "
         f"not listed {status['not_listed']}, not affected {status['not_affected']}",

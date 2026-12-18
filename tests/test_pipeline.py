@@ -52,6 +52,32 @@ def test_offline_pipeline_end_to_end(tmp_path):
     assert "score_breakdown" in saved["findings"][0]
     assert "CVE-2099-0001" in (tmp_path / "findings.md").read_text()
     assert len(result.summary) == 10
+    assert "no match: 1" in result.summary[2]  # T-5 PostgreSQL is not in the fixture KEV
+
+
+def test_assets_without_a_kev_match_are_listed_with_the_vendor_names_kev_uses(tmp_path):
+    """Found by the larger-inventory test: name matching is exact, so the run now shows which
+    assets matched nothing and what KEV calls that vendor's products (to spot a naming gap)."""
+    inventory = tmp_path / "inventory.csv"
+    text = (FIXTURES / "inventory.csv").read_text()
+    inventory.write_text(text + "T-6,Test branch gateway,Fortinet,FortiGate firmware,7.2.6,3,no,prod,Network\n")
+    result = run(inventory, tmp_path / "out", offline=True, snapshot_dir=SNAPSHOTS, today=date(2099, 1, 10))
+    by_asset = {a["asset_id"]: a for a in result.unmatched}
+    assert set(by_asset) == {"T-5", "T-6"}
+    assert by_asset["T-5"]["kev_products_for_vendor"] == []  # KEV has nothing for that vendor
+    assert "FortiOS" in by_asset["T-6"]["kev_products_for_vendor"]  # a naming gap an alias would close
+    report = (tmp_path / "out" / "findings.md").read_text()
+    assert "## Assets with no KEV match (2)" in report and "| T-6 Test branch gateway | Fortinet |" in report
+
+
+def test_team_option_limits_the_run_to_one_owner_team(tmp_path, capsys):
+    result = run(FIXTURES / "inventory.csv", tmp_path, offline=True, snapshot_dir=SNAPSHOTS,
+                 today=date(2099, 1, 10), team="network")
+    assert {f.asset.asset_id for f in result.findings} <= {"T-1", "T-2"} and result.findings
+    assert "Assets in inventory:        2" in result.summary[1]
+    code = main(["run", "--inventory", str(FIXTURES / "inventory.csv"), "--out", str(tmp_path),
+                 "--offline", "--snapshots", str(SNAPSHOTS), "--team", "Nobody"])
+    assert code == 1 and "teams in the inventory: Data, IT, Network" in capsys.readouterr().err
 
 
 def test_cli_offline_run_exit_code_zero(tmp_path, capsys):

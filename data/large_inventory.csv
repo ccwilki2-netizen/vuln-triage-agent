@@ -1,0 +1,121 @@
+asset_id,asset_name,vendor,product,version,criticality,internet_facing,environment,owner_team
+TMG-001,HQ perimeter firewall pair,Palo Alto Networks,PAN-OS,10.2.6,5,yes,prod,Network Engineering
+TMG-002,Plant 2 perimeter firewall,Palo Alto Networks,PAN-OS,11.1.2-h3,5,yes,prod,Network Engineering
+TMG-003,HQ core switch stack,Cisco,IOS XE,17.9.4a,4,no,prod,Network Engineering
+TMG-004,Plant 1 distribution switches,Cisco,IOS XE,16.12.4,3,no,prod,Network Engineering
+TMG-005,Warehouse branch firewall,Fortinet,FortiOS,7.0.12,4,yes,prod,Network Engineering
+TMG-006,Sales office firewall,Fortinet,FortiOS,7.4.2,3,yes,prod,Network Engineering
+TMG-007,WAN edge routers,Juniper,Junos OS,21.4R3-S5,4,yes,prod,Network Engineering
+TMG-008,Data center load balancer,F5,BIG-IP,16.1.3,5,yes,prod,Network Engineering
+TMG-009,Legacy VPN concentrator,Cisco,Adaptive Security Appliance (ASA),9.16.4,4,yes,prod,Network Engineering
+TMG-010,Plant 3 firewall,SonicWall,SonicOS,7.0.1-5035,3,yes,prod,Network Engineering
+TMG-011,Guest Wi-Fi controller,Ubiquiti,UniFi OS,3.2.7,2,no,prod,Network Engineering
+TMG-012,Remote site router,MikroTik,RouterOS,6.49.7,2,yes,prod,Network Engineering
+TMG-013,Virtualization manager,VMware,vCenter Server,7.0 U3,5,no,prod,Server Infrastructure
+TMG-014,DR site virtualization manager,VMware,vCenter Server,8.0.1,4,no,prod,Server Infrastructure
+TMG-015,Production hypervisor cluster,VMware,ESXi,7.0 U3,5,no,prod,Server Infrastructure
+TMG-016,Lab hypervisor hosts,VMware,ESXi,8.0,2,no,test,Server Infrastructure
+TMG-017,File and print servers,Microsoft,Windows Server 2019,10.0.17763.5329,4,no,prod,Server Infrastructure
+TMG-018,Linux application hosts,Canonical,Ubuntu Linux,22.04 (kernel 5.15.0-91),4,no,prod,Server Infrastructure
+TMG-019,Linux database hosts,Red Hat,Enterprise Linux,8.8 (kernel 4.18.0-477),5,no,prod,Server Infrastructure
+TMG-020,Backup server,Veeam,Backup & Replication,12.0.0.1420,5,no,prod,Server Infrastructure
+TMG-021,Application delivery controller,Citrix,NetScaler ADC,13.1-49.15,5,yes,prod,Server Infrastructure
+TMG-022,ERP middleware servers,Oracle,WebLogic Server,12.2.1.4.0,5,no,prod,Server Infrastructure
+TMG-023,Supplier portal middleware,Oracle,WebLogic Server,14.1.1.0.0,4,yes,prod,Server Infrastructure
+TMG-024,Tape backup agent hosts,Veritas,Backup Exec,21.0,3,no,prod,Server Infrastructure
+TMG-025,Mail servers,Microsoft,Exchange Server,15.2.1118.7,5,yes,prod,Messaging and Collaboration
+TMG-026,Legacy mail server (journal),Microsoft,Exchange Server,15.1.2507.6,3,no,prod,Messaging and Collaboration
+TMG-027,Plant mail relay,Zimbra,Collaboration Suite,8.8.15,3,yes,prod,Messaging and Collaboration
+TMG-028,Engineering wiki,Atlassian,Confluence Data Center,8.5.3,4,no,prod,Messaging and Collaboration
+TMG-029,Supplier wiki,Atlassian,Confluence Data Center,7.19.16,3,yes,prod,Messaging and Collaboration
+TMG-030,Intranet,Microsoft,SharePoint Server,16.0.10396.20000,4,no,prod,Messaging and Collaboration
+TMG-031,Webmail for field staff,Roundcube,Webmail,1.6.5,3,yes,prod,Messaging and Collaboration
+TMG-032,Telephony collaboration server,Mitel,MiCollab,9.7.1,3,yes,prod,Messaging and Collaboration
+TMG-033,Mail security gateway,Cisco,Secure Email Gateway,14.2.1,4,yes,prod,Messaging and Collaboration
+TMG-034,Video conferencing server,TrueConf,Server,5.3.0,2,no,prod,Messaging and Collaboration
+TMG-035,Team chat,Mattermost,Mattermost Server,9.2.3,2,no,prod,Messaging and Collaboration
+TMG-036,Fax server,OpenText,RightFax,21.2,1,no,prod,Messaging and Collaboration
+TMG-037,Remote-access VPN,Ivanti,Connect Secure,22.6R2,5,yes,prod,Identity and Access
+TMG-038,Contractor VPN (legacy),Pulse Secure,Pulse Connect Secure,9.1R18,4,yes,prod,Identity and Access
+TMG-039,Network access control,Cisco,Identity Services Engine,3.1,4,no,prod,Identity and Access
+TMG-040,Domain controllers,Microsoft,Windows Server 2022,10.0.20348.2159,5,no,prod,Identity and Access
+TMG-041,Identity management,Ping Identity,PingIDM,7.4.0,4,no,prod,Identity and Access
+TMG-042,Password self-service portal,Zoho,ManageEngine ADSelfService Plus,6.1 build 6121,4,yes,prod,Identity and Access
+TMG-043,Access policy manager,F5,BIG-IP APM,16.1.3,5,yes,prod,Identity and Access
+TMG-044,Endpoint management server,Fortinet,FortiClient EMS,7.2.2,4,no,prod,Identity and Access
+TMG-045,Mobile device management,Ivanti,Endpoint Manager Mobile,11.10.0.2,4,yes,prod,Identity and Access
+TMG-046,Privileged access vault,CyberArk,Privileged Access Manager,13.0,5,no,prod,Identity and Access
+TMG-047,Multi-factor authentication proxy,Cisco,Duo Authentication Proxy,6.2.0,4,no,prod,Identity and Access
+TMG-048,Certificate authority,Microsoft,Active Directory Certificate Services,10.0.20348.2159,5,no,prod,Identity and Access
+TMG-049,Order portal application servers,Apache,Tomcat,9.0.80,5,yes,prod,Application Platform
+TMG-050,Legacy quoting application,Apache,Tomcat,8.5.93,3,no,prod,Application Platform
+TMG-051,Public web servers,Apache,HTTP Server,2.4.58,4,yes,prod,Application Platform
+TMG-052,Dealer portal web server,Apache,HTTP Server,2.4.49,4,yes,prod,Application Platform
+TMG-053,Warranty claims application,Apache,Struts,2.5.30,4,yes,prod,Application Platform
+TMG-054,Java runtime on ERP hosts,Oracle,Java SE,8u371,4,no,prod,Application Platform
+TMG-055,Marketing site platform,Adobe,ColdFusion,2021 Update 5,3,yes,prod,Application Platform
+TMG-056,Careers site,WordPress,WordPress,6.2,2,yes,prod,Application Platform
+TMG-057,Product catalog site,Drupal,Drupal,9.5.9,3,yes,prod,Application Platform
+TMG-058,Message broker,Apache,ActiveMQ,5.17.3,4,no,prod,Application Platform
+TMG-059,ERP application servers,SAP,NetWeaver,7.50,5,no,prod,Application Platform
+TMG-060,Dealer portal platform,Liferay,Portal,7.4.3.4,3,yes,prod,Application Platform
+TMG-061,Build server,JetBrains,TeamCity,2023.05.3,4,no,prod,DevOps Tooling
+TMG-062,Source code hosting,GitLab,GitLab Enterprise Edition,16.5.1,5,yes,prod,DevOps Tooling
+TMG-063,Artifact repository,JFrog,Artifactory,7.59.9,4,no,prod,DevOps Tooling
+TMG-064,Legacy build server,Jenkins,Jenkins,2.426.1,3,no,prod,DevOps Tooling
+TMG-065,Issue tracker,Atlassian,Jira Software Data Center,9.4.12,4,no,prod,DevOps Tooling
+TMG-066,Configuration management,SaltStack,Salt,3004.2,4,no,prod,DevOps Tooling
+TMG-067,Deployment controller,Argo Project,Argo CD,2.8.4,4,no,prod,DevOps Tooling
+TMG-068,Monitoring dashboards,Grafana,Grafana,9.5.2,3,no,prod,DevOps Tooling
+TMG-069,Infrastructure monitoring,Nagios,Nagios XI,5.11.1,3,no,prod,DevOps Tooling
+TMG-070,Partner file drop,SolarWinds,Serv-U,15.4.0,4,yes,prod,DevOps Tooling
+TMG-071,Container registry,Harbor,Harbor,2.9.1,3,no,prod,DevOps Tooling
+TMG-072,Secrets manager,HashiCorp,Vault,1.15.2,5,no,prod,DevOps Tooling
+TMG-073,Office laptops,Microsoft,Windows 11,10.0.22621.2715,3,no,prod,Workplace IT
+TMG-074,Shop-floor terminals,Microsoft,Windows 10,10.0.19045.3693,3,no,prod,Workplace IT
+TMG-075,Office suite,Microsoft,Office,2021 (16.0.14332.20604),3,no,prod,Workplace IT
+TMG-076,Standard browser,Google,Chrome,119.0.6045.199,3,no,prod,Workplace IT
+TMG-077,Secondary browser,Mozilla,Firefox,115.5.0,2,no,prod,Workplace IT
+TMG-078,PDF reader,Adobe,Acrobat Reader,23.006.20380,2,no,prod,Workplace IT
+TMG-079,Archive tool,RARLAB,WinRAR,6.22,2,no,prod,Workplace IT
+TMG-080,Design team laptops,Apple,macOS,13.6,3,no,prod,Workplace IT
+TMG-081,Company phones,Apple,iOS,16.7,3,no,prod,Workplace IT
+TMG-082,Print management,PaperCut,PaperCut MF,22.0.9,3,no,prod,Workplace IT
+TMG-083,Remote support tool,ConnectWise,ScreenConnect,23.9.7,4,yes,prod,Workplace IT
+TMG-084,Help desk system,SolarWinds,Web Help Desk,12.8.1,3,no,prod,Workplace IT
+TMG-085,Manufacturing execution system,Dassault Systemes,DELMIA Apriso,2022,5,no,prod,Plant OT Systems
+TMG-086,Cold storage controllers,Danfoss,AK-SM 800A,3.3.1,4,no,prod,Plant OT Systems
+TMG-087,Line 1 controllers,Siemens,SIMATIC S7-1500,2.9.4,5,no,prod,Plant OT Systems
+TMG-088,Line 2 controllers,Rockwell Automation,ControlLogix 5580,33.011,5,no,prod,Plant OT Systems
+TMG-089,Plant HMI servers,Rockwell Automation,FactoryTalk View SE,13.0,4,no,prod,Plant OT Systems
+TMG-090,SCADA gateway,Inductive Automation,Ignition,8.1.33,4,no,prod,Plant OT Systems
+TMG-091,Serial device servers,Moxa,NPort 5110A,1.6,2,no,prod,Plant OT Systems
+TMG-092,Plant historian,AVEVA,PI Server,2018 SP3,4,no,prod,Plant OT Systems
+TMG-093,Label printers,Zebra,Link-OS,6.8,1,no,test,Plant OT Systems
+TMG-094,Building management,Schneider Electric,EcoStruxure Building Operation,5.0.3,3,no,prod,Plant OT Systems
+TMG-095,Plant remote access gateway,Ivanti,Connect Secure,22.7R2.5,5,yes,prod,Plant OT Systems
+TMG-096,OT jump hosts,Microsoft,Windows Server 2016,10.0.14393.6529,4,no,prod,Plant OT Systems
+TMG-097,ERP database,Oracle,Database,19.21,5,no,prod,Data and Analytics
+TMG-098,ERP application,Oracle,E-Business Suite,12.2.11,5,no,prod,Data and Analytics
+TMG-099,Reporting database,Microsoft,SQL Server,15.0.4335.1,4,no,prod,Data and Analytics
+TMG-100,Business intelligence,Qlik,Sense,May 2023 Patch 3,3,no,prod,Data and Analytics
+TMG-101,Supplier file transfer,Progress,MOVEit Transfer,2022.1.4,5,yes,prod,Data and Analytics
+TMG-102,EDI file transfer,Fortra,GoAnywhere MFT,7.1.1,5,yes,prod,Data and Analytics
+TMG-103,Large file exchange,IBM,Aspera Faspex,4.4.1,3,yes,prod,Data and Analytics
+TMG-104,Analytics cluster,Apache,Spark,3.3.1,3,no,prod,Data and Analytics
+TMG-105,Log search cluster,Elastic,Elasticsearch,8.10.4,3,no,prod,Data and Analytics
+TMG-106,Integration bus,Apache,OFBiz,18.12.09,3,no,prod,Data and Analytics
+TMG-107,Customer file portal,CrushFTP,CrushFTP,10.5.1,4,yes,prod,Data and Analytics
+TMG-108,Data warehouse,Snowflake,Snowflake Connector,3.0.4,3,no,prod,Data and Analytics
+TMG-109,Firewall log manager,Fortinet,FortiManager,7.2.3,4,no,prod,Security Operations
+TMG-110,Log platform,Splunk,Splunk Enterprise,9.0.5,4,no,prod,Security Operations
+TMG-111,Endpoint protection server,Trend Micro,Apex One,14.0.12380,4,no,prod,Security Operations
+TMG-112,Firewall migration tool,Palo Alto Networks,Expedition,1.2.80,2,no,prod,Security Operations
+TMG-113,Branch security gateway,Check Point,Quantum Security Gateway,R81.10,4,yes,prod,Security Operations
+TMG-114,Mail archive gateway,Barracuda Networks,Email Security Gateway,9.2.0.006,3,yes,prod,Security Operations
+TMG-115,Remote monitoring server,N-able,N-central,2023.9,4,no,prod,Security Operations
+TMG-116,Remote management server,Kaseya,VSA,9.5.6,4,yes,prod,Security Operations
+TMG-117,Support remote access,SimpleHelp,SimpleHelp,5.5.7,3,yes,prod,Security Operations
+TMG-118,Vulnerability scanner,Tenable,Nessus,10.6.4,3,no,prod,Security Operations
+TMG-119,Endpoint detection sensors,CrowdStrike,Falcon Sensor,7.05,4,no,prod,Security Operations
+TMG-120,Web application firewall,Fortinet,FortiWeb,7.2.1,4,yes,prod,Security Operations

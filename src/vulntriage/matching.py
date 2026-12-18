@@ -14,6 +14,7 @@ analyst has to look.
 
 import json
 import re
+import unicodedata
 from pathlib import Path
 
 from packaging.version import Version
@@ -27,9 +28,14 @@ PLAIN_VERSION = re.compile(r"v?\d+(\.\d+)*")  # 7.2.6, 2023.0.1, v8.0: numbers a
 # ---------- Step 1: name matching ----------
 
 def normalize(name: str) -> str:
-    """'Microsoft Exchange-Server ' -> 'microsoft exchange server'."""
-    name = re.sub(r"[^a-z0-9]+", " ", name.lower())
-    return " ".join(name.split())
+    """'Microsoft Exchange-Server ' -> 'microsoft exchange server'.
+
+    Accents are dropped first ('Dassault Systèmes' -> 'dassault systemes'), so a name
+    typed without them still matches.
+    """
+    plain = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode("ascii")
+    plain = re.sub(r"[^a-z0-9]+", " ", plain.lower())
+    return " ".join(plain.split())
 
 
 class Aliases:
@@ -69,6 +75,25 @@ def match_assets(
         for entry in kev_index.get(key, []):
             pairs.append((asset, entry))
     return pairs
+
+
+def assets_without_match(assets: list[Asset], kev_entries: list[KevEntry],
+                         pairs: list[tuple[Asset, KevEntry]], aliases: Aliases) -> list[dict]:
+    """The assets that matched no KEV entry, with the product names KEV has for the same vendor.
+
+    Name matching is exact: an inventory that says "IOS XE" does not match KEV's
+    "IOS and IOS XE Software". Showing KEV's own names for the vendor lets an analyst
+    spot such a difference and add an alias. An empty list means KEV has nothing for
+    that vendor, so "no match" is probably the right answer.
+    """
+    matched = {asset.asset_id for asset, _ in pairs}
+    kev_products: dict[str, set[str]] = {}
+    for entry in kev_entries:
+        kev_products.setdefault(aliases.vendor(entry.vendor), set()).add(entry.product)
+    return [{"asset_id": a.asset_id, "asset_name": a.asset_name, "vendor": a.vendor,
+             "product": a.product, "owner_team": a.owner_team,
+             "kev_products_for_vendor": sorted(kev_products.get(aliases.vendor(a.vendor), []))}
+            for a in assets if a.asset_id not in matched]
 
 
 # ---------- Step 2: version check ----------

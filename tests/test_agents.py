@@ -107,6 +107,13 @@ def test_cli_brief_dry_run(tmp_path, capsys):
 
 # --- select ----------------------------------------------------------------------------
 
+def test_brief_for_one_team_says_so_in_the_scope(tmp_path):
+    state = run_brief(FakeModel(), INVENTORY, tmp_path, offline=True, snapshot_dir=SNAPSHOTS,
+                      today=TODAY, team="Network")
+    assert {f.asset.asset_id for f in state["selected"]} == {"T-1"}  # T-2 is suppressed, the rest is other teams
+    assert "(team Network only)" in (tmp_path / "brief.md").read_text()
+
+
 def scored(**changes):
     return apply_score(make_finding(**changes), TODAY)
 
@@ -263,6 +270,18 @@ def test_revision_loop_stops_at_two_with_needs_human(tmp_path):
     assert "## Review notes (open issues)" in brief and "[unknown_cve]" in brief
     analysis = json.loads((tmp_path / "analysis.json").read_text())
     assert len(analysis["verifier"]["rounds"]) == 3
+
+
+def test_the_model_check_is_not_sent_the_code_written_method_section(tmp_path):
+    """Seen when the evaluation ran on other models: the checker flagged the method section
+    (written by code) as "unsupported", because the score rules are not in the findings data."""
+    client = StubClient()
+    state = run_with(ClaudeModel(client, "claude-opus-5-5", max_cost=1.0), tmp_path)
+    critic_requests = [r for r in client.requests if r["output_format"] is CritiqueOutput]
+    assert critic_requests and "## Method and sources" in state["draft"]
+    for request in critic_requests:
+        sent = request["messages"][0]["content"]
+        assert "## Method and sources" not in sent and "Fix now" in sent
 
 
 def test_an_injection_report_goes_to_the_human_without_a_paid_rewrite(tmp_path):

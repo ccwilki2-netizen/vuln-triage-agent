@@ -73,6 +73,11 @@ def finish_draft(body: str) -> str:
 SECTIONS = [("P1", "Fix now (P1)"), ("P2", "This week (P2)"), ("P3", "Schedule (P3)")]
 
 
+def team_note(scope: dict) -> str:
+    """' (team X only)' when the run was limited to one owner team, else nothing."""
+    return f" (team {scope['team']} only)" if scope.get("team") else ""
+
+
 def _cell(value) -> str:
     return str(value).replace("|", "/").replace("\n", " ")
 
@@ -89,7 +94,7 @@ def render_brief_body(context: dict) -> str:
     lines = [
         f"# Vulnerability intelligence brief: {scope['inventory']}",
         "",
-        f"Date: {context['brief_date']}. Scope: inventory `{scope['inventory']}`, "
+        f"Date: {context['brief_date']}. Scope: inventory `{scope['inventory']}`{team_note(scope)}, "
         f"CISA KEV catalog {scope['kev_catalog_version']}, {scope['mode']} feed data.",
         "",
         "## Executive summary",

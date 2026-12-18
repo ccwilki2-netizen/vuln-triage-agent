@@ -35,6 +35,7 @@ def build_parser() -> argparse.ArgumentParser:
     run_cmd.add_argument("--cache", default="cache", help="cache folder for live runs")
     run_cmd.add_argument("--save-snapshot", action="store_true",
                          help="overwrite the offline snapshot with this live run's data")
+    run_cmd.add_argument("--team", default=None, help="only the assets of this owner team")
 
     brief_cmd = commands.add_parser("brief", help="draft and verify an intelligence brief (agents)")
     brief_cmd.add_argument("--inventory", required=True, help="path to the inventory CSV")
@@ -47,6 +48,7 @@ def build_parser() -> argparse.ArgumentParser:
                            help="stop before a model call that could take the estimated cost past this (dollars)")
     brief_cmd.add_argument("--snapshots", default=str(DEFAULT_SNAPSHOTS), help="snapshot folder")
     brief_cmd.add_argument("--cache", default="cache", help="cache folder for live feed runs")
+    brief_cmd.add_argument("--team", default=None, help="only the assets of this owner team")
 
     review_cmd = commands.add_parser("review", help="the analyst decides on each finding and open issue")
     review_cmd.add_argument("--out", default="out", help="folder with review.json")
@@ -99,7 +101,7 @@ def run_brief_command(args) -> int:
             client = anthropic.Anthropic(api_key=load_api_key())
             model = ClaudeModel(client, choose_model(args.model), args.max_cost)
         state = run_brief(model, args.inventory, args.out, offline=args.offline, top=args.top,
-                          snapshot_dir=args.snapshots, cache_dir=args.cache)
+                          snapshot_dir=args.snapshots, cache_dir=args.cache, team=args.team)
     except (CredentialsError, ModelCallError, FeedError, InventoryError, FileNotFoundError) as error:
         print(f"Error: {error}", file=sys.stderr)
         return 1
@@ -245,6 +247,7 @@ def main(argv: list[str] | None = None) -> int:
             snapshot_dir=args.snapshots,
             cache_dir=args.cache,
             force_snapshot=args.save_snapshot,
+            team=args.team,
         )
     except (FeedError, InventoryError, FileNotFoundError) as error:
         print(f"Error: {error}", file=sys.stderr)

@@ -18,8 +18,10 @@ from vulntriage.feeds.epss import EPSS_URL, fetch_epss, parse_epss
 from vulntriage.feeds.http import FeedError
 from vulntriage.feeds.kev import KEV_URL, fetch_kev_raw, parse_kev
 from vulntriage.feeds.nvd import fetch_nvd, parse_nvd, trim_nvd
-from vulntriage.inventory import load_inventory
-from vulntriage.matching import DEFAULT_ALIASES, Aliases, check_version, match_assets
+from vulntriage.inventory import InventoryError, load_inventory
+from vulntriage.matching import (
+    DEFAULT_ALIASES, Aliases, assets_without_match, check_version, match_assets,
+)
 from vulntriage.models import Asset, Finding, KevEntry, NvdRecord
 from vulntriage.report import summary_lines, write_json, write_markdown
 from vulntriage.scoring import BAND_ORDER, apply_score
@@ -36,6 +38,7 @@ class RunResult:
     findings: list[Finding]
     summary: list[str]
     warnings: list[str] = field(default_factory=list)
+    unmatched: list[dict] = field(default_factory=list)  # assets with no KEV match (see matching.py)
 
 
 def _read_json(path: Path) -> dict:
@@ -117,18 +120,29 @@ def run(
     force_snapshot: bool = False,
     today: date | None = None,
     sleep=time.sleep,
+    team: str | None = None,
 ) -> RunResult:
-    """Run the full pipeline and write the output files. Returns the findings and summary."""
+    """Run the full pipeline and write the output files. Returns the findings and summary.
+
+    `team` limits the run to the assets one owner team is responsible for.
+    """
     snapshot_dir = Path(snapshot_dir)
     out_dir = Path(out_dir)
     assets = load_inventory(inventory_path)
+    if team:
+        teams = sorted({a.owner_team for a in assets})
+        assets = [a for a in assets if a.owner_team.lower() == team.strip().lower()]
+        if not assets:
+            raise InventoryError(f"no assets for team '{team}'; teams in the inventory: {', '.join(teams)}")
     aliases = Aliases.from_file(aliases_path)
     cache = DiskCache(cache_dir, refresh=refresh)
     warnings: list[str] = []
 
     # 1. KEV, then name matching
     kev_raw = _read_json(snapshot_dir / "kev.json") if offline else fetch_kev_raw(cache)
-    pairs = match_assets(assets, parse_kev(kev_raw), aliases)
+    kev_entries = parse_kev(kev_raw)
+    pairs = match_assets(assets, kev_entries, aliases)
+    unmatched = assets_without_match(assets, kev_entries, pairs, aliases)
     cve_ids = sorted({kev.cve_id for _, kev in pairs})
 
     # 2. EPSS and NVD, only for the CVEs that matched
@@ -164,7 +178,9 @@ def run(
         "mode": "offline" if offline else "live",
         "inventory": str(inventory_path),
         "kev_catalog_version": kev_raw.get("catalogVersion"),
+        "team": team,
         "warnings": warnings,
+        "assets_without_kev_match": unmatched,
     }
     write_json(findings, out_dir / "findings.json", meta)
     write_markdown(findings, out_dir / "findings.md", meta)
@@ -172,4 +188,4 @@ def run(
         save_snapshot(snapshot_dir, kev_raw, set(cve_ids), epss_raw, nvd_raw)
 
     summary = summary_lines(findings, assets, meta, out_dir)
-    return RunResult(findings=findings, summary=summary, warnings=warnings)
+    return RunResult(findings=findings, summary=summary, warnings=warnings, unmatched=unmatched)

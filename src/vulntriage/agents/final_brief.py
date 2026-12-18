@@ -19,7 +19,7 @@ Rules:
 
 from collections import Counter
 
-from vulntriage.agents.basic_brief import SECTIONS, _cell, method_and_sources
+from vulntriage.agents.basic_brief import SECTIONS, _cell, method_and_sources, team_note
 
 ACTIVE_BANDS = ("P1", "P2", "P3")
 REMOVED = "[CVE id removed: not in this run's data]"
@@ -49,7 +49,7 @@ def render_final_brief(merged: dict, scope: dict, numbers: dict, run_id: str, ap
         "",
         f"Approved by {_cell(analyst)} on {approved_at}. Run id: `{run_id}`.",
         "",
-        f"Scope: inventory `{scope['inventory']}`, CISA KEV catalog {scope['kev_catalog_version']}, "
+        f"Scope: inventory `{scope['inventory']}`{team_note(scope)}, CISA KEV catalog {scope['kev_catalog_version']}, "
         f"{scope['mode']} feed data.",
         "",
         "## Executive summary",
