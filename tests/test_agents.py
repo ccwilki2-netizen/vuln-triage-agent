@@ -272,7 +272,7 @@ def test_revision_loop_stops_at_two_with_needs_human(tmp_path):
     assert len(analysis["verifier"]["rounds"]) == 3
 
 
-def test_the_model_check_is_not_sent_the_code_written_method_section(tmp_path):
+def test_the_model_check_gets_the_method_section_as_data_not_as_text_to_check(tmp_path):
     """Seen when the evaluation ran on other models: the checker flagged the method section
     (written by code) as "unsupported", because the score rules are not in the findings data."""
     client = StubClient()
@@ -281,7 +281,9 @@ def test_the_model_check_is_not_sent_the_code_written_method_section(tmp_path):
     assert critic_requests and "## Method and sources" in state["draft"]
     for request in critic_requests:
         sent = request["messages"][0]["content"]
-        assert "## Method and sources" not in sent and "Fix now" in sent
+        to_check = sent.split("<draft_brief>")[1]
+        assert "## Method and sources" not in to_check and "Fix now" in to_check
+        assert "## Method and sources" in extract_data(sent)["tool_rules"]  # given as data instead
 
 
 def test_an_injection_report_goes_to_the_human_without_a_paid_rewrite(tmp_path):

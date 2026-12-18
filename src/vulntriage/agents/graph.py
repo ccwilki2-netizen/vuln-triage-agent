@@ -267,12 +267,16 @@ def build_graph(model, inventory_path: str | Path, out_dir: str | Path, offline:
     def verify(state: BriefState) -> dict:
         issues = check_brief(state["draft"], state["selected"], state["inventory_ids"],
                              state["analyses"])
-        # The model check reads only what the model wrote. The method section and the closing
-        # line are written by code from the real rules; a model asked to check them against the
-        # findings data reports them as "unsupported" (seen when the evaluation ran on other models).
-        model_written = state["draft"].rsplit(METHOD_HEADING, 1)[0]
+        # The model check judges only what the model wrote. The method section is written by
+        # code from the real rules, so it is not something to check: it is handed to the checker
+        # as data ("tool_rules"), next to the findings. Two earlier versions were measured on
+        # three models: with the method section inside the text to check, one model reported it
+        # as "unsupported"; with it left out entirely, the checker no longer knew the rules and
+        # reported correct sentences about bands and set-aside findings.
+        model_written, method_text = state["draft"].rsplit(METHOD_HEADING, 1)
+        data = dict(writer_context(state), tool_rules=METHOD_HEADING + method_text)
         try:
-            result = model.critique(model_written, writer_context(state))
+            result = model.critique(model_written, data)
         except CostLimitError as error:
             return {"issues": issues, "halt_reason": str(error), "rounds": _round(state, issues)}
         if result.output is not None:
