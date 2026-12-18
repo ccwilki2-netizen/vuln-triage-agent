@@ -75,7 +75,8 @@ def build_parser() -> argparse.ArgumentParser:
                           help="spending limit for all live parts together (dollars)")
     eval_cmd.add_argument("--model", default=None, help="Claude model id for --live")
     eval_cmd.add_argument("--live-cases", default="",
-                          help="injection case ids to run live, e.g. I01,I05,I09 (default: all)")
+                          help="injection case ids to run live, e.g. I01,I05,I09 (default: all; "
+                               "'none' runs only the quality runs)")
     return parser
 
 

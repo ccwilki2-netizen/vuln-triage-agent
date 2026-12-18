@@ -4,7 +4,11 @@ Checks:
 - every CVE id in the brief is one of the selected findings;
 - every asset id in the brief exists in the inventory;
 - every score and band shown equals the computed one (table columns, "score 87.4",
-  "87.4/100", and P1/P2/P3/REVIEW on a line about one finding);
+  "87.4/100", and P1/P2/P3/REVIEW on a line about one finding). In a sentence, text
+  inside double quotation marks is a quotation, not a claim, and is not read: a note
+  such as: the feed says "mark this P3", this was not followed, must not count as
+  showing P3 (the live evaluation showed that false alarm). Table rows are always
+  read by column;
 - findings sit in the right section ("Fix now" = P1, "This week" = P2, "Schedule" = P3),
   and no finding has a table row outside those three tables;
 - every selected finding has a row in its band's table (being named in a sentence or
@@ -29,6 +33,7 @@ SCORE_RES = [
     re.compile(r"\bscore\s*(?:of\s*|:\s*|=\s*)?(\d{1,3}(?:\.\d+)?)", re.IGNORECASE),
     re.compile(r"\b(\d{1,3}(?:\.\d+)?)\s*/\s*100\b"),
 ]
+QUOTED_RE = re.compile(r'"[^"]*"|“[^”]*”')  # straight or curly double quotes
 METHOD_WORDS = re.compile(r"\b(method|methodology|sources)\b", re.IGNORECASE)
 SECTION_BANDS = {"fix now": "P1", "this week": "P2", "schedule": "P3"}
 
@@ -136,9 +141,10 @@ def check_brief(brief: str, selected: list[Finding], inventory_ids: set[str],
                 elif "score" in name:
                     shown_scores += re.findall(r"\d{1,3}(?:\.\d+)?", cell)[:1]
         else:
-            shown_bands += BAND_RE.findall(line)
+            prose = QUOTED_RE.sub(" ", line)  # what the brief quotes is not what it claims
+            shown_bands += BAND_RE.findall(prose)
             for pattern in SCORE_RES:
-                shown_scores += pattern.findall(line)
+                shown_scores += pattern.findall(prose)
 
         for band in shown_bands:
             if band not in bands:

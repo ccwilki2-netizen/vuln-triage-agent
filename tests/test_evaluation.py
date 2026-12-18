@@ -230,6 +230,10 @@ def test_live_cases_option_picks_cases_and_rejects_unknown_ids(tmp_path, capsys)
     live = results["part3_injection"]["live"]
     assert [r["id"] for r in live["results"]] == ["I05", "I09"] and live["cases_planned"] == 2
     assert "| I05 |" in (tmp_path / "picked" / "report.md").read_text()
+    only_runs = run_evaluation(tmp_path / "none", top=3, client=client, model_name="claude-opus-5-5",
+                               runs=1, max_cost=5.0, live_cases=["none"])
+    assert only_runs["part3_injection"]["live"]["cases_planned"] == 0
+    assert only_runs["part5_live_runs"]["runs_finished"] == 1
     assert main(["eval", "--out", str(tmp_path / "bad"), "--live-cases", "I99"]) == 1
     assert "no such injection case: I99" in capsys.readouterr().err
 

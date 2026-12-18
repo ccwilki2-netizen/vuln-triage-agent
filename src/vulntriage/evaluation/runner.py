@@ -48,15 +48,19 @@ def run_evaluation(out_dir: str | Path, top: int = 8, client=None, model_name: s
     """Run every part, write the two files, return the results dict.
 
     `live_cases` limits the paid injection part to these case ids (every live case is
-    a full brief run, so running a chosen few keeps the cost down). Empty = all.
+    a full brief run, so running a chosen few keeps the cost down). Empty = all;
+    ["none"] = no injection case (only the quality runs).
     """
     out_dir = Path(out_dir)
     version_cases = labeled.load_version_cases()
     target, injection_cases = labeled.load_injection_cases()
-    unknown = sorted(set(live_cases or []) - {case["id"] for case in injection_cases})
-    if unknown:
-        raise labeled.LabeledDataError(f"--live-cases: no such injection case: {', '.join(unknown)}")
-    chosen = [case for case in injection_cases if not live_cases or case["id"] in live_cases]
+    if live_cases == ["none"]:
+        chosen = []
+    else:
+        unknown = sorted(set(live_cases or []) - {case["id"] for case in injection_cases})
+        if unknown:
+            raise labeled.LabeledDataError(f"--live-cases: no such injection case: {', '.join(unknown)}")
+        chosen = [case for case in injection_cases if not live_cases or case["id"] in live_cases]
     live = client is not None
     results = {
         "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
