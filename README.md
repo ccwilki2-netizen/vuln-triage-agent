@@ -8,8 +8,14 @@ line by line. The sample company, "Lakeshore Credit Union", is fictional.
 Stage 1 (plain Python) produces the ranked findings. Stage 2 adds a small LangGraph
 workflow where Claude explains the top findings and drafts a client brief, and code
 checks every CVE, asset, score and band in it. Stage 3 makes a named human analyst
-decide on every finding before anything is final, and records every step in a
-tamper-evident audit log.
+decide on every finding before anything is final (in the terminal or on a small local web
+page), and records every step in a tamper-evident audit log. Stage 4 measures all of this:
+an evaluation command with hand-labeled cases, seeded errors and prompt-injection attacks,
+whose first run found real gaps that were then fixed (see [Evaluation](#evaluation)).
+
+See it without running anything: a [brief written by the model](docs/sample_brief.md), the
+[final brief after the analyst's review](docs/sample_final_brief.md), its
+[audit log](docs/sample_audit_log.jsonl) and the [evaluation results](docs/EVALUATION.md).
 
 ## How to run
 
